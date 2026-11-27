@@ -1,5 +1,6 @@
 <?php
 include_once "../../../Conexion/Conexioni.php";
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 require_once('../../../Google/geolocalizar.php');
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 
@@ -88,7 +89,8 @@ if($_POST['BuscarDatosVentas']==1){
    echo json_encode(array('data'=>$rows));
 }
 //MODIFICAR VENTAS
-if($_POST['ModificarDatosVentas']==1){
+if(($_POST['ModificarDatosVentas'] ?? '')==1){
+bloquearSiFacturado(servicioFacturadoId($mysqli, $_POST['idTrans'] ?? 0) || servicioFacturadoPedido($mysqli, $_POST['idPedido'] ?? 0), ['successventas' => 0, 'successtrans' => 0]);
 $info="M: ".$_SESSION[Usuario].' | '.date('Y-m-d (h:m:s)');
     $sql="SELECT Fecha,IF(FormaDePago='Origen',RazonSocial,ClienteDestino)as RazonSocial,
                        IF(FormaDePago='Origen',Cuit,idClienteDestino)as Cuit,TipoDeComprobante,NumeroComprobante,Debe,

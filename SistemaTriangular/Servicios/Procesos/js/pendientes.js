@@ -268,7 +268,7 @@ function filter(id) {
     type: "POST",
     url: "Procesos/php/pendientes.php",
     success: function (response) {
-      var jsonData = JSON.parse(response);
+      var jsonData = JSON.parse(response); if (jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
       if (jsonData.success == 1) {
         var datatable = $("#seguimiento").DataTable();
         datatable.ajax.reload();
@@ -518,7 +518,7 @@ function agregarVentas(id) {
       url: "Procesos/php/funciones.php",
       type: "post",
       success: function (response) {
-        var jsonData = JSON.parse(response);
+        var jsonData = JSON.parse(response); if (jsonData && jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
         if (jsonData.success == "1") {
           $("#bs-ventas-modal-lg").modal("hide");
           var table = $("#ventas_tabla").DataTable();
@@ -584,7 +584,7 @@ function eliminarVentas(id) {
           $("#warning-modal").modal("hide");
         } else {
           $.toast({
-            text: "No pudimos eliminar el registro en la tabla Ventas.",
+            text: jsonData.error || "No pudimos eliminar el registro en la tabla Ventas.",
             icon: "warning",
             heading: "Error!",
             bgColor: "warning",
@@ -648,7 +648,7 @@ $("#modificarventas_ok").click(function () {
     url: "Procesos/php/funciones.php",
     type: "post",
     success: function (response) {
-      var jsonData = JSON.parse(response);
+      var jsonData = JSON.parse(response); if (jsonData && jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
       $("#bs-ventas-modal-lg").modal("hide");
 
       if (jsonData.successventas == 1) {
@@ -663,7 +663,7 @@ $("#modificarventas_ok").click(function () {
         });
       } else {
         $.toast({
-          text: "No pudimos actualizar el registro en la tabla Ventas.",
+          text: jsonData.error || "No pudimos actualizar el registro en la tabla Ventas.",
           icon: "warning",
           heading: "Error!",
           bgColor: "warning",
@@ -827,7 +827,7 @@ $("#warning-modal-ok").click(function () {
           toast("error", "Error !", "No se han realizado cambios en Trans Clientes.");
         }
       } else {
-        toast("error", "Error !", "No se han realizado cambios.");
+        toast("error", "Error !", jsonData.error || "No se han realizado cambios.");
       }
     },
   });

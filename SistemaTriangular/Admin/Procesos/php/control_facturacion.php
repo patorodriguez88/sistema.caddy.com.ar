@@ -4,9 +4,11 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 include_once "../../../Conexion/Conexioni.php";
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 
 if (isset($_POST['Eliminar']) && $_POST['Eliminar'] == 1) {
     $id = $_POST['id'];
+    bloquearSiFacturado(servicioFacturadoId($mysqli, $id));
     $mysqli->query("UPDATE Ctasctes SET Eliminado=1 WHERE idTransClientes='$id' LIMIT 1");
     $mysqli->query("UPDATE TransClientes SET Eliminado=1 WHERE id='$id' LIMIT 1");
     echo json_encode(["success" => 1]);

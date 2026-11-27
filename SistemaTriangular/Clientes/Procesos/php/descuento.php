@@ -1,5 +1,6 @@
 <?php
 include('../../../Conexion/Conexioni.php');
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 mysqli_set_charset($mysqli, "utf8");
 header('Content-Type: application/json');
 
@@ -25,6 +26,11 @@ if (!is_numeric($Descuento) || $Descuento <= 0 || $Descuento > 100) {
 }
 
 $Descuento = (float) $Descuento;
+
+// Un remito facturado no cambia de importe (servicio_facturado.php).
+foreach ($Remitos as $idRemito) {
+    bloquearSiFacturado(servicioFacturadoId($mysqli, $idRemito));
+}
 
 $mysqli->begin_transaction();
 

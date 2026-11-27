@@ -235,7 +235,7 @@ $.ajax({
     type:'post',
     success: function(response)
      {
-        var jsonData = JSON.parse(response);
+        var jsonData = JSON.parse(response); if (jsonData && jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
         if (jsonData.success == "1")
         {
         $('#bs-ventas-modal-lg').modal('hide');
@@ -306,7 +306,7 @@ $.ajax({
       $('#warning-modal').modal('hide');
       }else{
       $.toast({
-        text: 'No pudimos eliminar el registro en la tabla Ventas.',
+        text: jsonData.error || 'No pudimos eliminar el registro en la tabla Ventas.',
         icon: 'warning',
         heading: 'Error!',
         bgColor: 'warning',
@@ -361,7 +361,7 @@ $.ajax({
     type:'post',
     success: function(response)
      {
-      var jsonData = JSON.parse(response);
+      var jsonData = JSON.parse(response); if (jsonData && jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
        $('#bs-ventas-modal-lg').modal('hide');
         
        if(jsonData.successventas==1){
@@ -379,7 +379,7 @@ $.ajax({
 
        }else{
         $.toast({
-        text: 'No pudimos actualizar el registro en la tabla Ventas.',
+        text: jsonData.error || 'No pudimos actualizar el registro en la tabla Ventas.',
         icon: 'warning',
         heading: 'Error!',
         bgColor: 'warning',
@@ -535,7 +535,7 @@ function eliminar(e) {
              toast("error", "Error !", "No se han realizado cambios en Trans Clientes.");       
              } 
             }else{
-            toast("error", "Error !", "No se han realizado cambios.");    
+            toast("error", "Error !", jsonData.error || "No se han realizado cambios.");    
             }
           }
       });  

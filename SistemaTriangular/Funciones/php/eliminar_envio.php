@@ -6,11 +6,15 @@
 // por CodigoSeguimiento con LIMIT 1. Con un código repetido (QGRV0UT7T, preventa aceptada dos
 // veces) anulaba las filas del otro remito, y las líneas extra de Ventas del envío (seguro,
 // cobranza integrada) quedaban vivas. Ahora todo sale del id de la guía.
+require_once __DIR__ . '/servicio_facturado.php';
+
 function eliminarEnvio(mysqli $mysqli, $idTrans, $usuario, $origen)
 {
     $res = ['hojaderuta' => 0, 'transclientes' => 0];
     $idTrans = (int) $idTrans;
     if ($idTrans <= 0) return $res;
+    // Un servicio facturado no se elimina (primero la nota de crédito). Ver servicio_facturado.php.
+    if (servicioFacturadoId($mysqli, $idTrans)) return $res + ['error' => SERVICIO_FACTURADO_MSG];
 
     $st = $mysqli->prepare("SELECT CodigoSeguimiento, NumeroComprobante FROM TransClientes WHERE id=? LIMIT 1");
     $st->bind_param('i', $idTrans);

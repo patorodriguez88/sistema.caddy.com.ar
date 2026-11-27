@@ -2,6 +2,7 @@
 include('../../../Conexion/Conexioni.php');
 mysqli_set_charset($mysqli,"utf8"); 
 header('Content-Type: application/json');
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 
 $OrdenN=$_SESSION['idTransClientes']; 
 $Descuento=$_POST['Descuento'];
@@ -11,6 +12,8 @@ $Descuento=$_POST['Descuento'];
 
   for($i=0;$i<=count($OrdenN);$i++)
   {
+  // Un remito facturado no cambia de importe (servicio_facturado.php).
+  if (servicioFacturadoId($mysqli, $OrdenN[$i] ?? 0)) continue;
   // ACTUALIZO FACTURADO A SI EN TABLA LOGISTICA  
   $sql=$mysqli->query("UPDATE `TransClientes` SET Debe=Debe*((100-$Descuento)/100) WHERE id='$OrdenN[$i]' AND TipoDeComprobante='Remito' AND Eliminado='0'");
   $sqlbuscar=$mysqli->query("SELECT NumeroComprobante,Debe,idClienteOrigen FROM TransClientes WHERE id='$OrdenN[$i]' AND TipoDeComprobante='Remito' AND Eliminado='0'");

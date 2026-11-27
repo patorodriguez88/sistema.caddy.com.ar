@@ -85,6 +85,7 @@ if(isset($_POST['AgregarDatosVentas']) && $_POST['AgregarDatosVentas']==1){
   //  - Neto e IVA segun la alicuota del producto, igual que Venta Simple (AgregarVenta.php);
   //  - consultas preparadas: un apostrofo en titulo/observaciones rompia el INSERT.
   $cs = trim((string)($_POST['codigoseguimiento'] ?? ''));
+  bloquearSiFacturado(servicioFacturadoCs($mysqli, $cs));
   $idProducto = (int)($_POST['idproducto'] ?? ($_POST['codigoventa'] ?? 0));
   $cantidad = (float)($_POST['cantidadventa'] ?? 1);
   if ($cantidad <= 0) { $cantidad = 1; }
@@ -165,6 +166,7 @@ if(isset($_POST['AgregarDatosVentas']) && $_POST['AgregarDatosVentas']==1){
 
 //MODIFICAR VENTAS
 if(isset($_POST['ModificarDatosVentas']) && $_POST['ModificarDatosVentas']==1){
+bloquearSiFacturado(servicioFacturadoId($mysqli, $_POST['idTrans'] ?? 0) || servicioFacturadoPedido($mysqli, $_POST['idPedido'] ?? 0), ['successventas' => 0, 'successtrans' => 0]);
 // Los 4 flags de mas abajo solo se pisan segun que rama se recorre - sin
 // esto, cualquier rama que no los toque (ej. successventas=0) los deja
 // indefinidos y el "Undefined variable" se cuela antes del json_encode,
@@ -285,6 +287,7 @@ $info="M: ".$_SESSION['Usuario'].' | '.date('Y-m-d (h:m:s)');
 
 // Verificar si se debe eliminar datos de ventas
 if (isset($_POST['EliminarDatosVentas']) && $_POST['EliminarDatosVentas'] == 1) {
+    bloquearSiFacturado(servicioFacturadoPedido($mysqli, $_POST['idPedido'] ?? 0));
 
     // Verificar nivel de sesión
     if ($_SESSION['Nivel'] == 1) {
@@ -404,6 +407,7 @@ if(isset($_POST['BuscarDatos']) && $_POST['BuscarDatos']==1){
 if(isset($_POST['EliminarRegistro']) && $_POST['EliminarRegistro']==1){
   // ver Funciones/php/eliminar_envio.php
   $r=eliminarEnvio($mysqli,$_POST['id'] ?? 0,$_SESSION['Usuario'],'clientes.procesos.php.abmventas');
+  bloquearSiFacturado(!empty($r['error']), ['hojaderuta' => 0, 'transclientes' => 0]);
   echo json_encode(array('success'=>1,'hojaderuta'=>$r['hojaderuta'],'transclientes'=>$r['transclientes']));
 }
 
