@@ -305,6 +305,7 @@ function changeservice(f) {
     url: "Procesos/php/funciones.php",
     success: function (response) {
       var jsonData = JSON.parse(response);
+      if (jsonData.facturado == 1) return toast("error", "Servicio facturado", jsonData.error);
 
       if (jsonData.success == 1) {
         if (jsonData.value == 1) {
@@ -380,7 +381,7 @@ $("#button_date_blocked").click(function () {
         if (jsonData.Result_Fechas === 1) {
           toast("success", "Exito !", "Fecha modificada con éxito !");
         } else {
-          toast("error", "Error !", "No fue posible actualizar la fecha");
+          toast("error", "Error !", jsonData.error || "No fue posible actualizar la fecha");
         }
 
         $("#date-modal").modal("hide");
@@ -989,9 +990,12 @@ function seguimiento(cs) {
 
         $("#ficha_info_guia_seguimiento").html(
           '<div class="gs-chips">' +
-            '<span class="gs-chip ' + (jsonData.Flex == 1 ? "flex" : "simple") + '" id="' + d.id +
-            '" onclick="changeservice(this.id)" title="Cambiar entre Simple y Flex">' +
-            '<i class="mdi mdi-swap-horizontal"></i>' + flex + "</span>" +
+            (d.Facturado == 1
+              ? '<span class="gs-chip ' + (jsonData.Flex == 1 ? "flex" : "simple") + '" title="El servicio ya está facturado: no se puede cambiar entre Simple y Flex">' +
+                '<i class="mdi mdi-lock-outline"></i>' + flex + "</span>"
+              : '<span class="gs-chip ' + (jsonData.Flex == 1 ? "flex" : "simple") + '" id="' + d.id +
+                '" onclick="changeservice(this.id)" title="Cambiar entre Simple y Flex">' +
+                '<i class="mdi mdi-swap-horizontal"></i>' + flex + "</span>") +
             '<span class="gs-chip"><i class="mdi mdi-cash"></i>Paga <span id="gs_chip_paga">' + gsEsc(formadepago) + "</span></span>" +
             "</div>" +
             '<div class="gs-datos">' +
@@ -1001,7 +1005,10 @@ function seguimiento(cs) {
             gsDato(
               "Fecha",
               '<span id="fecha_transclientes">' + gsFecha(d.Fecha) + "</span>",
-              ' <i id="alert_date" class="mdi mdi-calendar-edit text-warning ms-1" title="Modificar la fecha del envío"></i>',
+              // Facturado = intocable (Funciones/php/servicio_facturado.php): ni fecha ni Simple/Flex.
+              d.Facturado == 1
+                ? ' <i class="mdi mdi-lock-outline text-muted ms-1" title="El servicio ya está facturado: la fecha no se puede cambiar"></i>'
+                : ' <i id="alert_date" class="mdi mdi-calendar-edit text-warning ms-1" title="Modificar la fecha del envío"></i>',
             ) +
             gsDato(
               "Estado (transacciones)",

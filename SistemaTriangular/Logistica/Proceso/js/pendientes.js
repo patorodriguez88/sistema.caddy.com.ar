@@ -1155,7 +1155,7 @@ $("#warning-modal-ok").click(function () {
           toast("error", "Error !", "No se han realizado cambios en Trans Clientes.");
         }
       } else {
-        toast("error", "Error !", "No se han realizado cambios.");
+        toast("error", "Error !", jsonData.error || "No se han realizado cambios.");
       }
     },
   });

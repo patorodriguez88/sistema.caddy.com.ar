@@ -62,6 +62,7 @@ if (isset($_POST['usuarios_registration'])) {
 if (isset($_POST['ChangeFlex'])) {
 
   $id = $_POST['id_transclientes'];
+  bloquearSiFacturado(servicioFacturadoId($mysqli, $id));
 
   $mysqli->query("UPDATE TransClientes SET Flex = 
 CASE
@@ -118,6 +119,7 @@ if (isset($_POST['ActualizarFechaServicio'])) {
 
   $Fecha = $_POST['Fecha_new'];
   $Cs = $_POST['Cs'];
+  bloquearSiFacturado(servicioFacturadoCs($mysqli, $Cs), ['Result_Fechas' => 0]);
 
   //TRANS CLIENTES
   if ($sql = $mysqli->query("UPDATE TransClientes SET Fecha='$Fecha' WHERE Eliminado=0 AND CodigoSeguimiento='$Cs' LIMIT 1")) {
@@ -233,6 +235,7 @@ if (isset($_POST['BuscarDatosVentas'])) {
 }
 //MODIFICAR VENTAS
 if (isset($_POST['ModificarDatosVentas'])) {
+  bloquearSiFacturado(servicioFacturadoId($mysqli, $_POST['idTrans'] ?? 0) || servicioFacturadoPedido($mysqli, $_POST['idPedido'] ?? 0), ['successventas' => 0, 'successtrans' => 0]);
   $info = "M: " . $_SESSION['Usuario'] . ' | ' . date('Y-m-d (h:m:s)');
   $sql = "SELECT Fecha,IF(FormaDePago='Origen',RazonSocial,ClienteDestino)as RazonSocial,
                        IF(FormaDePago='Origen',Cuit,idClienteDestino)as Cuit,TipoDeComprobante,NumeroComprobante,Debe,
@@ -324,7 +327,8 @@ if (isset($_POST['ModificarDatosVentas'])) {
   echo json_encode(array('successventas' => $successventas, 'successtrans' => $successtrans, 'successctasctes' => $successctasctes, 'successctasctesinsert' => $successctasctesinsert));
 }
 //ELIMINAR DATOS VENTAS
-if ($_POST['EliminarDatosVentas'] == 1) {
+if (($_POST['EliminarDatosVentas'] ?? '') == 1) {
+  bloquearSiFacturado(servicioFacturadoPedido($mysqli, $_POST['idPedido'] ?? 0));
   $info = "B: " . $_SESSION['Usuario'] . ' | ' . date('Y-m-d (h:m:s)') . ' servicios.procesos.php.funciones';
 
   //PRIMERO OBTENGO EL NUMPEDIDO(CODIGO SEGUIMIENTO)
@@ -363,6 +367,7 @@ if (isset($_POST['AgregarDatosVentas'])) {
   // neto e IVA en 0); neto e IVA según la alícuota del producto y sobre el total; el total con la
   // bonificación por cantidad si la lleva; consultas preparadas.
   $cs = trim((string) ($_POST['codigoseguimiento'] ?? ''));
+  bloquearSiFacturado(servicioFacturadoCs($mysqli, $cs));
   $codigoVenta = trim((string) ($_POST['codigoventa'] ?? ''));
   $cantidad = (float) ($_POST['cantidadventa'] ?? 1);
   if ($cantidad <= 0) $cantidad = 1;
@@ -539,6 +544,7 @@ if (isset($_POST['ActualizarDireccion'])) {
 
 if (($_POST['EliminarRegistro'] ?? '') == 1) {
   $r = eliminarEnvio($mysqli, $_POST['id'] ?? 0, $_SESSION['Usuario'], 'servicios.Procesos.php.funciones.php');
+  bloquearSiFacturado(!empty($r['error']), ['hojaderuta' => 0, 'transclientes' => 0]);
   echo json_encode(array('success' => 1, 'hojaderuta' => $r['hojaderuta'], 'transclientes' => $r['transclientes']));
 }
 

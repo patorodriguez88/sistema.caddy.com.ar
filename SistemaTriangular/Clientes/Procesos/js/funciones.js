@@ -3284,7 +3284,7 @@ function change_service(id) {
     url: "Procesos/php/funciones.php",
     type: "post",
     success: function (response) {
-      var jsonData = JSON.parse(response);
+      var jsonData = JSON.parse(response); if (jsonData.facturado == 1) { toast("error", "Servicio facturado", jsonData.error); return; }
       if (jsonData.success == 1) {
         var table = $("#facturacion_tabla").DataTable();
         table.ajax.reload(null, false);

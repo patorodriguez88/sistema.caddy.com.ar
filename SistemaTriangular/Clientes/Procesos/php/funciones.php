@@ -1,5 +1,6 @@
 <?php
 include_once "../../../Conexion/Conexioni.php";
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 date_default_timezone_set('America/Argentina/Cordoba');
 
 if (isset($_POST['ControlFacturacion'])) {
@@ -71,6 +72,7 @@ if (isset($_POST['ControlFacturacion'])) {
 if (isset($_POST['CambiarServicio'])) {
 
   $idTransClientes = $_POST['idTransClientes'];
+  bloquearSiFacturado(servicioFacturadoId($mysqli, $idTransClientes));
   // Preparar la consulta SQL utilizando consultas preparadas
   $sql = "UPDATE TransClientes SET Flex = CASE WHEN Flex = 1 THEN 0 ELSE 1 END WHERE id= ? LIMIT 1";
 

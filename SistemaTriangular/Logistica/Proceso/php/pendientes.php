@@ -513,6 +513,7 @@ if (isset($_POST['Actualiza'])) {
 if (isset($_POST['EliminarRegistro'])) {
   // ver Funciones/php/eliminar_envio.php
   $r = eliminarEnvio($mysqli, $_POST['id'] ?? 0, $_SESSION['Usuario'], 'Logistica/Proceso/php/pendientes.php');
+  bloquearSiFacturado(!empty($r['error']), ['hojaderuta' => 0, 'transclientes' => 0]);
   echo json_encode(array('success' => 1, 'hojaderuta' => $r['hojaderuta'], 'transclientes' => $r['transclientes']));
 }
 

@@ -1,5 +1,6 @@
 <?php
 include_once "../../../Conexion/Conexioni.php";
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 
 
@@ -60,6 +61,7 @@ echo json_encode(array('success'=>1));
 }
 
 if(isset($_POST['EliminarRegistro'])){
+  bloquearSiFacturado(servicioFacturadoId($mysqli, $_POST['id'] ?? 0), ['hojaderuta' => 0, 'transclientes' => 0]);
   //ACTURALIZO HOJA DE RUTA
   if($sql=$mysqli->query("UPDATE `HojaDeRuta` SET Eliminado='1',Usuario='Elimino $_SESSION[Usuario]' WHERE Seguimiento='$_POST[CodigoSeguimiento]'")){
   $hojaderuta=1;  

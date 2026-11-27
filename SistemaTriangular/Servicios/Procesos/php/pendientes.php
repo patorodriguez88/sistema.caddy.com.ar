@@ -3,10 +3,12 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 include_once "../../../Conexion/Conexioni.php";
+require_once __DIR__ . '/../../../Funciones/php/servicio_facturado.php';
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 
 
 if (isset($_POST['CambiarFlex'])) {
+  bloquearSiFacturado(servicioFacturadoId($mysqli, $_POST['id'] ?? 0));
   $sql = "SELECT Flex FROM TransClientes WHERE id='$_POST[id]'";
   $result = $mysqli->query($sql);
   $Flex = $result->fetch_array(MYSQLI_ASSOC);
