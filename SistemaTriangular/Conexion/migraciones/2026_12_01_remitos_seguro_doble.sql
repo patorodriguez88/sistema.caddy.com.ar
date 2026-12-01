@@ -56,8 +56,28 @@ WHERE t.Eliminado = 0 AND t.TipoDeComprobante = 'Remito' AND t.Fecha >= '2026-01
   AND ABS(t.Debe - (v.vivo + v.borrado)) < 0.01
   AND ABS(t.Debe - v.vivo) >= 0.01;
 
+-- 2b. Variante con las líneas borradas de OTRO pedido: el operador borró un pedido entero sin confirmar y lo
+--     volvió a cargar con otro código; al confirmar, el carrito (mismo cliente, día y usuario) arrastró las líneas
+--     borradas del pedido anterior. El criterio de arriba no los ve porque esas líneas tienen otro NumPedido.
+--     Son 2 casos, revisados a mano el 1/12 (ambos entregados y sin facturar):
+--       W25J8ZO0W (GMPROMOCIONES): 105.406,00 → 52.503,00 (arrastró las 4 líneas borradas de 9CX11NHLM;
+--                                   además quedó con 4 bultos en vez de 2, no se toca: ya está entregado)
+--       0XCOTHZE6 (Momentos):       13.198,49 → 12.998,49 (arrastró un valor declarado borrado de otro pedido)
+--     Las guardas (Debe exacto, sin facturar) hacen que no inserte nada si el remito cambió.
+INSERT INTO bk_20261201_remitos_seguro_doble (idTransClientes, CodigoSeguimiento, DebeAnterior, DebeNuevo, idCtasctes, DebeCtacteAnterior)
+SELECT t.id, t.CodigoSeguimiento, t.Debe,
+       ROUND((SELECT SUM(x.Total) FROM Ventas x WHERE x.NumPedido = t.CodigoSeguimiento AND x.Eliminado = 0), 2),
+       c.id, c.Debe
+FROM TransClientes t
+LEFT JOIN Ctasctes c ON c.idTransClientes = t.id AND c.Eliminado = 0 AND c.TipoDeComprobante = 'REMITO'
+                     AND IFNULL(c.idIvaVentas, 0) = 0 AND ABS(c.Debe - t.Debe) < 0.01
+WHERE t.Eliminado = 0 AND IFNULL(t.Facturado, 0) = 0
+  AND ((t.id = 344286 AND t.CodigoSeguimiento = 'W25J8ZO0W' AND ABS(t.Debe - 105406.00) < 0.01)
+    OR (t.id = 344491 AND t.CodigoSeguimiento = '0XCOTHZE6' AND ABS(t.Debe - 13198.49) < 0.01))
+  AND t.id NOT IN (SELECT idTransClientes FROM (SELECT idTransClientes FROM bk_20261201_remitos_seguro_doble) y);
+
 SELECT COUNT(*) AS filas, SUM(idCtasctes IS NULL) AS sin_ctacte, ROUND(SUM(DebeAnterior - DebeNuevo), 2) AS total_de_mas
-FROM bk_20261201_remitos_seguro_doble;   -- filas = las del paso 1; sin_ctacte debería ser 0
+FROM bk_20261201_remitos_seguro_doble;   -- filas = las del paso 1 + 2 (W25J8ZO0W y 0XCOTHZE6); sin_ctacte debería ser 0
 
 
 -- ---------- 3. CORRECCIÓN ----------
