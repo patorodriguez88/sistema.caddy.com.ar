@@ -170,6 +170,8 @@
             </div>
 
             <div class="tk-sec">Descripción</div>
+            <!-- Lectura (como Asana): las @menciones se ven como pastilla; al hacer clic pasa al textarea para editar -->
+            <div class="tk-f-desc tk-desc-view" id="tk_f_desc_view" tabindex="0" role="button" title="Clic para editar" hidden></div>
             <textarea class="tk-f-desc tk-mencionable" id="tk_f_desc" rows="4" placeholder="¿De qué se trata esta tarea? (escribí @ para mencionar a alguien: le llega un mail)"></textarea>
 
             <div class="tk-guardar-row">

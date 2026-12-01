@@ -115,6 +115,9 @@
   background: transparent; color: var(--bs-body-color); font-size: .92rem; line-height: 1.5; }
 .tk-f-desc::placeholder { color: var(--bs-secondary-color, #9aa0a6); }
 .tk-f-desc:hover { border-color: var(--bs-border-color, #dee2e6); }
+.tk-desc-view { cursor: text; min-height: 0; overflow-wrap: anywhere; }
+.tk-desc-view:focus-visible { outline: 0; border-color: #727cf5; }
+.tk-panel.solo-lectura .tk-desc-view { cursor: default; }
 .tk-f-desc:focus { outline: 0; border-color: #727cf5; box-shadow: 0 0 0 3px rgba(114, 124, 245, .15); }
 .tk-guardar-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .9rem 0 1.6rem; }
 .tk-meta { font-size: .74rem; color: var(--bs-secondary-color, #6c757d); }
@@ -141,7 +144,10 @@
 .tk-coment-sep { display: flex; align-items: center; gap: .5rem; margin: .2rem 0 .7rem; color: #727cf5; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .tk-coment-sep::before, .tk-coment-sep::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, #727cf5 40%, transparent); }
 .tk-coment.nuevo { background: rgba(114, 124, 245, .08); border-radius: 10px; padding: .45rem .55rem; margin-left: -.55rem; margin-right: -.55rem; }
-.tk-mencion { color: #727cf5; font-weight: 600; background: rgba(114, 124, 245, .1); border-radius: 4px; padding: 0 3px; }
+/* @menciones como pastilla (estilo Asana), en la descripción y en los comentarios */
+.tk-mencion { display: inline-block; color: #4f58d6; font-weight: 600; background: #e7e9fd; border-radius: 999px; padding: 0 .55em;
+  line-height: 1.55; white-space: nowrap; }
+[data-bs-theme="dark"] .tk-mencion, [data-layout-color="dark"] .tk-mencion { color: #c3c7ff; background: rgba(114, 124, 245, .25); }
 .tk-eliminada {
   display: flex; align-items: center; gap: .7rem; padding: .7rem .8rem; margin-bottom: 1rem; border-radius: 10px;
   background: rgba(250, 92, 124, .1); color: #c2364f; font-size: .82rem;
