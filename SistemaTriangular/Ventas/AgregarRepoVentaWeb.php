@@ -266,7 +266,21 @@ for ($i = 0; $i < count($idPreVenta); $i++) {
         $_SESSION['NombreClienteDestino_t'] = $row['nombrecliente']; //NOMBRE CLIENTE
         $_SESSION['DomicilioDestino_t'] = $row['Direccion']; //Domicilio
         $_SESSION['SituacionFiscalDestino_t'] = $row['SituacionFiscal']; //SituacionFiscal
-        $_SESSION['TelefonoDestino_t'] = $row['Celular']; //Telefono
+        // Teléfono del destinatario: manda el que vino en el pedido (PreVenta), que es el que decide quien
+        // encarga el envío. La ficha del cliente es solo la agenda (último dato conocido) y se usa si el
+        // pedido vino sin teléfono. Antes se copiaba siempre Clientes.Celular y un teléfono corregido por el
+        // remitente nunca llegaba al envío (caso Momentos/WePoint: fichas con el teléfono de la empresa).
+        $telefonoPedido = '';
+        foreach (['Celular', 'Telefono'] as $campoTel) {
+            $tel = trim((string) ($DatosPreVenta[$campoTel] ?? ''));
+            if ($tel !== '') {
+                $telefonoPedido = $tel;
+                break;
+            }
+        }
+        $_SESSION['TelefonoDestino_t'] = $telefonoPedido !== ''
+            ? $telefonoPedido
+            : (trim((string) ($row['Celular'] ?? '')) !== '' ? $row['Celular'] : (string) ($row['Telefono'] ?? '')); //Telefono
         $_SESSION['LocalidadDestino_t'] = $row['Ciudad']; //Ciudad
         $_SESSION['ProvinciaDestino_t'] = $row['Provincia']; //Provincia Destino
         $_SESSION['OrdenCliente_t'] = $row['Orden']; //Provincia Destino
