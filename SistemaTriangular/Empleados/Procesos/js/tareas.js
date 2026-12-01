@@ -76,7 +76,7 @@ function tkTextoHtml(txt) {
   TK.listaUsuarios.forEach(function (u) { porHandle[String(u.handle).toLowerCase()] = u; });
   return tkEsc(txt).replace(/\n/g, "<br>").replace(/@([\p{L}\p{N}._-]+)/gu, function (m, h) {
     var limpio = h.replace(/\.+$/, ""), u = porHandle[limpio.toLowerCase()];
-    return u ? '<span class="tk-mencion">@' + tkEsc(u.nombre) + "</span>" + h.slice(limpio.length) : m;
+    return u ? '<span class="tk-mencion" title="@' + tkEsc(u.handle) + '">@' + tkEsc(u.nombre) + "</span>" + h.slice(limpio.length) : m;
   });
 }
 
@@ -363,6 +363,33 @@ function tkAutoAlto(el) {
 }
 // La descripción crece con el texto (como en Asana): se lee entera sin scroll interno
 $("#tk_f_desc").on("input", function () { tkAutoAlto(this); });
+// Descripción en modo lectura (como Asana): el texto con las @menciones como pastilla. Vacía, queda el textarea
+// con su ayuda. Clic (o Enter) en la lectura → se edita; al salir del textarea vuelve a la lectura.
+function tkDescVer() {
+  var v = $("#tk_f_desc").val() || "";
+  var lectura = v.trim() !== "";
+  $("#tk_f_desc_view").html(lectura ? tkTextoHtml(v) : "").prop("hidden", !lectura);
+  $("#tk_f_desc").prop("hidden", lectura);
+}
+function tkDescEditar() {
+  if ($("#tk_panel").hasClass("solo-lectura")) return;
+  $("#tk_f_desc_view").prop("hidden", true);
+  var el = $("#tk_f_desc").prop("hidden", false)[0];
+  tkAutoAlto(el);
+  el.focus();
+}
+$("#tk_f_desc_view").on("click", function (e) {
+  if ($(e.target).closest("a").length || String(window.getSelection() || "") !== "") return; // links y texto seleccionado
+  tkDescEditar();
+}).on("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); tkDescEditar(); }
+});
+$("#tk_f_desc").on("blur", function () {
+  // Después de que se cierre la lista de @menciones (elegir una persona no saca el foco del textarea)
+  setTimeout(function () {
+    if (document.activeElement !== $("#tk_f_desc")[0] && $("#tk_mention").prop("hidden")) tkDescVer();
+  }, 200);
+});
 $("#tk_f_titulo").on("input", function () { tkAutoAlto(this); }).on("keydown", function (e) {
   if (e.key === "Enter") e.preventDefault();
 });
@@ -385,6 +412,7 @@ function tkNueva() {
   $("#tk_panel_titulo").text("Nueva tarea");
   $("#tk_f_titulo").val("");
   $("#tk_f_desc").val("");
+  tkDescVer();
   $("#tk_f_vence").val("");
   tkRepetirPoner(null);
   $("#tk_f_responsable").val(TK.yo);
@@ -421,6 +449,7 @@ function tkAbrir(id) {
     );
     $("#tk_f_titulo").val(t.titulo);
     $("#tk_f_desc").val(t.descripcion);
+    tkDescVer();
     $("#tk_f_vence").val(t.vence || "");
     tkRepetirPoner(t.repetir);
     $("#tk_f_responsable").val(t.responsable);
