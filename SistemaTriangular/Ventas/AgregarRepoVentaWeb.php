@@ -270,10 +270,12 @@ for ($i = 0; $i < count($idPreVenta); $i++) {
         // encarga el envío. La ficha del cliente es solo la agenda (último dato conocido) y se usa si el
         // pedido vino sin teléfono. Antes se copiaba siempre Clientes.Celular y un teléfono corregido por el
         // remitente nunca llegaba al envío (caso Momentos/WePoint: fichas con el teléfono de la empresa).
+        // Cuenta como teléfono si tiene al menos 8 dígitos: hay pedidos con "S/N" o "XXXXXXX" y esos no
+        // pueden pisar un teléfono real de la ficha.
         $telefonoPedido = '';
         foreach (['Celular', 'Telefono'] as $campoTel) {
             $tel = trim((string) ($DatosPreVenta[$campoTel] ?? ''));
-            if ($tel !== '') {
+            if (strlen(preg_replace('/\D/', '', $tel)) >= 8) {
                 $telefonoPedido = $tel;
                 break;
             }
