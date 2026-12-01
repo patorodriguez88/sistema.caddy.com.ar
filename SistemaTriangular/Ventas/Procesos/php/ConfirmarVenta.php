@@ -156,7 +156,7 @@ if (empty($row) || empty($rowB)) {
 }
 
 // Verificar existencia de ventas sin terminar
-$Vacio = $mysqli->query("SELECT * FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Usuario='$Usuario'");
+$Vacio = $mysqli->query("SELECT * FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Eliminado=0 AND Usuario='$Usuario'");
 
 if (!$Vacio) {
     cv_error_json('No se pudo confirmar la venta (error de base). Avisá a sistemas.', 'query Ventas falló: ' . $mysqli->error);
@@ -167,8 +167,9 @@ if ($Vacio->num_rows == 0) {
     exit();
 }
 
-// Cálculo de cantidad total y saldo total
-$CantidadTotal = fetch_single_row($mysqli, "SELECT SUM(Cantidad) AS CantTotal FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Usuario='$Usuario'");
+// Cálculo de cantidad total y saldo total. Solo líneas vivas: al cambiar el valor declarado, sure.php marca la
+// línea vieja Eliminado=1 y agrega otra; sin el filtro el seguro se cobraba dos veces (BLDD19GXF: +$67.000).
+$CantidadTotal = fetch_single_row($mysqli, "SELECT SUM(Cantidad) AS CantTotal FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Eliminado=0 AND Usuario='$Usuario'");
 $Cantidad = $CantidadTotal['CantTotal'] ?? 0;
 
 // Bultos del envío (TransClientes.Cantidad, Funciones/php/bultos.php). Con servicios que se cobran por
@@ -180,7 +181,7 @@ if (productosTieneCobroPorBulto($mysqli)) {
             SUM(IF(IFNULL(p.CobroPorBulto, 1) = 1, v.Cantidad, 0)) AS PorBulto,
             SUM(IFNULL(p.CobroPorBulto, 1) = 0) AS Pallets
         FROM Ventas v LEFT JOIN Productos p ON p.Codigo = v.Codigo
-        WHERE v.idCliente='$ClienteOrigen' AND v.fechaPedido='$FechaActual' AND v.terminado=0 AND v.Usuario='$Usuario'");
+        WHERE v.idCliente='$ClienteOrigen' AND v.fechaPedido='$FechaActual' AND v.terminado=0 AND v.Eliminado=0 AND v.Usuario='$Usuario'");
     if ((int) ($porTipo['Pallets'] ?? 0) > 0) {
         $bultosPallet = (int) ($_POST['bultos_t'] ?? 0);
         if ($bultosPallet <= 0) {
@@ -190,7 +191,7 @@ if (productosTieneCobroPorBulto($mysqli)) {
         $Cantidad = (int) ($porTipo['PorBulto'] ?? 0) + $bultosPallet;
     }
 }
-$Total = fetch_single_row($mysqli, "SELECT SUM(Total) AS Saldo FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Usuario='$Usuario'")['Saldo'] ?? 0;
+$Total = fetch_single_row($mysqli, "SELECT SUM(Total) AS Saldo FROM Ventas WHERE idCliente='$ClienteOrigen' AND fechaPedido='$FechaActual' AND terminado=0 AND Eliminado=0 AND Usuario='$Usuario'")['Saldo'] ?? 0;
 
 // Configuración del estado y transportista
 $Retirado = $_POST['retiro_t'] ?? 0;
