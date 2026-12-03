@@ -1940,6 +1940,10 @@ $("#buscarcliente").change(function () {
     '<div class="text-muted" style="font-size:13px">Cargando...</div>',
   );
   $("#btn_crear_acceso_web").hide();
+  $("#claves_integracion_lista").html(
+    '<div class="text-muted" style="font-size:13px">Cargando...</div>',
+  );
+  $("#btn_crear_clave_integracion").hide();
 
   // Si el modal de "Asociar Pago" quedó abierto de la selección anterior, se cierra:
   // sus checkboxes/arrays internos (checkedPagos, checkedFacturas, etc. en cargarpago.js)
@@ -2139,6 +2143,7 @@ $("#buscarcliente").change(function () {
         }
 
         cargarAccesosWeb(document.getElementById("codigo").value, jsonData.Mail);
+        cargarClavesIntegracion(document.getElementById("codigo").value);
         var retiraDelCliente = jsonData.Retira == 1 ? 1 : 0;
         $("#retira").prop("checked", retiraDelCliente == 1).val(retiraDelCliente);
         $("#retira_label").html(

@@ -2372,6 +2372,20 @@
                                                         </div>
                                                     </div>
                                                 </div>
+                                                <div class="row mt-4">
+                                                    <div class="col-lg-8">
+                                                        <div class="d-flex justify-content-between align-items-center">
+                                                            <h5 class="mb-0"><i class="mdi mdi-key-chain-variant me-1"></i>Claves de integración</h5>
+                                                            <button id="btn_crear_clave_integracion" type="button" class="btn btn-sm btn-success" style="display:none">
+                                                                <i class="mdi mdi-key-plus"></i> Generar clave
+                                                            </button>
+                                                        </div>
+                                                        <small class="text-muted d-block mt-1">Para que otro sistema (por ejemplo WePoint) cree envíos a nombre de este cliente sin pedirle usuario y contraseña. La clave se muestra una sola vez: copiala y pegala en el otro sistema. Si se pierde o deja de usarse, se revoca y se genera otra.</small>
+                                                        <div class="border rounded p-2 mt-2" id="claves_integracion_lista">
+                                                            <div class="text-muted" style="font-size:13px">Cargando...</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             </div>
 
                                             <div class="tab-pane" id="sure">
@@ -3426,6 +3440,8 @@ En la siguiente tabla figuran los clientes relacionados con el cliente principal
 
     <!-- webhook -->
     <script src="Procesos/js/webhook.js"></script>
+    <!-- claves de integración (WePoint) -->
+    <script src="Procesos/js/integraciones.js"></script>
     <!-- Direcciones -->
     <script async defer
         src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB17Mk6S2Yfzjl3HPQ1usMMC8R29fYFQm8&libraries=places&callback=BuscarDireccion">
