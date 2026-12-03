@@ -3,6 +3,7 @@ var lastData  = null;   // datos del último Consultar
 var dtCon     = null;
 var dtSin     = null;
 var dtExc     = null;
+var dtRev     = null;
 
 // ── Inicializar fechas al mes actual ──────────────────────────────────────────
 (function () {
@@ -253,6 +254,46 @@ function renderTablas(data) {
             }
         ], data.excluidos);
     }
+
+    // ── A revisar: valor declarado mayor al máximo (Datos → Variables) ──────
+    // No se suman al total: casi siempre son errores de carga.
+    var revisar = data.a_revisar || [];
+    var totRev  = sumar(revisar, 'ValorDeclarado');
+    if (revisar.length > 0) {
+        dtRev = buildDT('tabla_revisar', [
+            {
+                data: 'Fecha',
+                render: function (d) {
+                    return '<span style="display:none">' + d + '</span>' + fmtFecha(d);
+                }
+            },
+            { data: 'NumeroComprobante', render: renderComprobante },
+            {
+                data: 'RazonSocial',
+                render: function (d, t, row) {
+                    return '<b>' + d + '</b><br><small class="text-muted">' + (row.CodigoProveedor || '') + '</small>';
+                }
+            },
+            {
+                data: 'ValorDeclarado',
+                className: 'text-end',
+                render: function (d) { return '<span class="text-danger fw-bold">' + fmtNum(d) + '</span>'; }
+            },
+            { data: 'Origen' }
+        ], revisar);
+        var txt = revisar.length + ' envío' + (revisar.length === 1 ? '' : 's') +
+            ' con valor declarado mayor a ' + fmt(data.valor_maximo) + ' (suman ' + fmt(totRev) + ')' +
+            ' <b>no se suman</b> al total a asegurar. Revisalos con el cliente y corregí el valor en el envío.';
+        $('#alerta_revisar').html('<i class="mdi mdi-alert-octagon-outline me-1"></i>' + txt + ' <a href="#row_revisar" class="alert-link">Ver listado</a>').show();
+        $('#texto_revisar').html('Superan el valor declarado máximo (' + fmt(data.valor_maximo) + ', se cambia en Datos → Variables). Mientras no se corrijan, quedan afuera del cálculo.');
+        $('#badge_revisar').text(revisar.length + ' registros');
+    } else {
+        if ($.fn.DataTable.isDataTable('#tabla_revisar')) { $('#tabla_revisar').DataTable().destroy(); }
+        $('#tabla_revisar tbody').empty();
+        dtRev = null;
+        $('#alerta_revisar').hide();
+    }
+    $('#row_revisar').toggle(revisar.length > 0);
 
     // ── Cards de resumen ────────────────────────────────────────────────────
     var cntCon = data.con_seguro.length;

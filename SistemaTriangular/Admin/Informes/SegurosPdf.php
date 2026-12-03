@@ -55,6 +55,7 @@ if ($DEBUG && !headers_sent()) {
 
 require_once __DIR__ . '/../../Logistica/Informes/hdr_pdf_helpers.php';
 require_once __DIR__ . '/../../Conexion/Conexioni.php';
+require_once __DIR__ . '/../Procesos/php/seguros_calculo.php';
 
 // --------------------------------------------------
 // Definicion de columnas por seccion (cada tabla tiene su propio set)
@@ -73,6 +74,13 @@ const SEG_SECCIONES = [
         'widths'   => [20, 30, 65, 28, 28, 28],
         'aligns'   => ['C', 'L', 'L', 'R', 'R', 'R'],
         'colorKey' => 'primaryC',
+    ],
+    'rev' => [
+        'titulo'   => 'A REVISAR: VALOR DECLARADO MAYOR AL MAXIMO (NO SE SUMAN)',
+        'cols'     => ['Fecha', 'Comprobante', 'Cliente', 'Val. Declarado', 'Origen'],
+        'widths'   => [22, 32, 80, 30, 35],
+        'aligns'   => ['C', 'L', 'L', 'R', 'C'],
+        'colorKey' => 'redC',
     ],
     'exc' => [
         'titulo'   => 'EXCLUIDOS DEL CALCULO',
@@ -177,90 +185,19 @@ if ($fechaDesde === '' || $fechaHasta === '') {
 }
 
 // --------------------------------------------------
-// Datos (misma logica que Admin/Procesos/php/seguros.php::datosSeguros())
+// Datos (misma logica que la pantalla: Admin/Procesos/php/seguros_calculo.php)
 // --------------------------------------------------
-$montoMinGlobal = 0.0;
-$rowVar = mysqli_fetch_one($mysqli, "SELECT Valor FROM Variables WHERE Nombre = 'MontoMinimoSeguro' LIMIT 1");
-if ($rowVar) {
-    $montoMinGlobal = (float)$rowVar['Valor'];
-}
+$calculo = seguroCalcular($mysqli, $fechaDesde, $fechaHasta, $clienteId, $excluidos);
+$conSeguro = $calculo['con_seguro'];
+$sinSeguro = $calculo['sin_seguro'];
+$excluidosData = $calculo['excluidos'];
+$aRevisar = $calculo['a_revisar'];
+$valorMaximo = $calculo['valor_maximo'];
 
 $nombreCliente = null;
 if ($clienteId !== null) {
     $rowCliente = mysqli_fetch_one($mysqli, "SELECT nombrecliente FROM Clientes WHERE id = ?", 'i', [$clienteId]);
     $nombreCliente = $rowCliente['nombrecliente'] ?? null;
-}
-
-if ($clienteId !== null) {
-    $items = db_fetch_all(
-        $mysqli,
-        "SELECT
-            t.id, t.Fecha, t.NumeroComprobante, t.CodigoSeguimiento, t.RazonSocial, t.CodigoProveedor,
-            COALESCE(t.ValorDeclarado, 0) AS ValorDeclarado,
-            c.id AS idCliente,
-            COALESCE(c.sure, 0) AS sure,
-            COALESCE(c.sure_min, 0) AS sure_min,
-            COALESCE(c.sure_perc, 100) AS sure_perc
-         FROM TransClientes t
-         LEFT JOIN Clientes c ON c.id = t.idClienteOrigen AND t.idClienteOrigen > 0
-         WHERE t.Eliminado = 0 AND t.Fecha BETWEEN ? AND ? AND t.idClienteOrigen = ?
-         ORDER BY t.Fecha DESC, t.RazonSocial",
-        'ssi',
-        [$fechaDesde, $fechaHasta, $clienteId]
-    );
-} else {
-    $items = db_fetch_all(
-        $mysqli,
-        "SELECT
-            t.id, t.Fecha, t.NumeroComprobante, t.CodigoSeguimiento, t.RazonSocial, t.CodigoProveedor,
-            COALESCE(t.ValorDeclarado, 0) AS ValorDeclarado,
-            c.id AS idCliente,
-            COALESCE(c.sure, 0) AS sure,
-            COALESCE(c.sure_min, 0) AS sure_min,
-            COALESCE(c.sure_perc, 100) AS sure_perc
-         FROM TransClientes t
-         LEFT JOIN Clientes c ON c.id = t.idClienteOrigen AND t.idClienteOrigen > 0
-         WHERE t.Eliminado = 0 AND t.Fecha BETWEEN ? AND ?
-         ORDER BY t.Fecha DESC, t.RazonSocial",
-        'ss',
-        [$fechaDesde, $fechaHasta]
-    );
-}
-
-$conSeguro = [];
-$sinSeguro = [];
-$excluidosData = [];
-
-foreach ($items as $row) {
-    $idCliente = $row['idCliente'] !== null ? (int)$row['idCliente'] : null;
-    if (!empty($excluidos) && $idCliente !== null && in_array($idCliente, $excluidos, true)) {
-        $excluidosData[] = $row;
-        continue;
-    }
-
-    $valorDeclarado = (float)$row['ValorDeclarado'];
-
-    if ((int)$row['sure'] === 1) {
-        $percCliente = (float)$row['sure_perc'];
-        $min = (float)$row['sure_min'];
-        $valorReal = $percCliente > 0 ? round($valorDeclarado * 100 / $percCliente, 2) : $valorDeclarado;
-        $valorAAsegurar = max($valorDeclarado, $min);
-
-        $row['valor_real'] = $valorReal;
-        $row['valor_efectivo'] = round($valorDeclarado, 2);
-        $row['monto_minimo'] = $min;
-        $row['valor_a_asegurar'] = round($valorAAsegurar, 2);
-        $row['perc_aplicado'] = $percCliente;
-        $conSeguro[] = $row;
-    } else {
-        $valorAAsegurar = max($valorDeclarado, $montoMinGlobal);
-
-        $row['valor_real'] = $valorDeclarado;
-        $row['valor_efectivo'] = $valorDeclarado;
-        $row['monto_minimo'] = $montoMinGlobal;
-        $row['valor_a_asegurar'] = round($valorAAsegurar, 2);
-        $sinSeguro[] = $row;
-    }
 }
 
 $sumar = static function (array $rows, string $campo): float {
@@ -370,6 +307,24 @@ $renderSeccion(
         number_format($totSinAseg, 2, ',', '.'),
     ]
 );
+
+if (count($aRevisar) > 0) {
+    $pdf->seccionInicio('rev', count($aRevisar));
+    $fill = false;
+    foreach ($aRevisar as $row) {
+        $pdf->Row([
+            date('d/m/Y', strtotime((string)$row['Fecha'])),
+            (string)($row['NumeroComprobante'] ?? '-'),
+            (string)$row['RazonSocial'],
+            number_format((float)$row['ValorDeclarado'], 2, ',', '.'),
+            (string)$row['Origen'],
+        ], $fill ? $paleta['grayBg'] : $paleta['whiteC']);
+        $fill = !$fill;
+    }
+    $pdf->SetFont('Arial', 'I', 8);
+    $pdf->resetX();
+    $pdf->MultiCell($pdf->contentWidth(), 5, pdf_text('Superan el valor declarado maximo ($ ' . number_format($valorMaximo, 2, ',', '.') . ', Datos > Variables). No se suman al total a asegurar hasta que se corrijan.'), 0, 'L');
+}
 
 if (count($excluidosData) > 0) {
     $pdf->seccionInicio('exc', count($excluidosData));
