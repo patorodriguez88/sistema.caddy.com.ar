@@ -106,6 +106,8 @@ iniciarSesionSistema();
                         </div>
                     </div>
 
+                    <div class="alert alert-danger py-2" id="alerta_revisar" style="display:none" role="alert"></div>
+
                     <!-- ── Resumen cards ──────────────────────────────────── -->
                     <div class="row" id="row_resumen" style="display:none">
                         <div class="col-md-3">
@@ -152,7 +154,7 @@ iniciarSesionSistema();
                                     </div>
                                     <h5 class="text-white font-weight-normal mt-0">Total a Asegurar</h5>
                                     <h3 class="mt-2 mb-1 text-white" id="resumen_total"></h3>
-                                    <p class="mb-0 text-white-50">Con seguro + Sin seguro</p>
+                                    <p class="mb-0 text-white-50">Con seguro + Sin seguro (sin colectas ni recibos)</p>
                                 </div>
                             </div>
                         </div>
@@ -283,6 +285,38 @@ iniciarSesionSistema();
                                                     <td class="text-end text-warning" id="tfoot_sin_asegurar"></td>
                                                 </tr>
                                             </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ── Tabla A revisar: valor declarado mayor al máximo ──── -->
+                    <div class="row" id="row_revisar" style="display:none">
+                        <div class="col-12">
+                            <div class="card shadow-sm border-danger">
+                                <div class="card-header d-flex align-items-center justify-content-between py-2" style="background-color:rgba(250,92,124,.08)">
+                                    <h5 class="mb-0 text-danger">
+                                        <i class="mdi mdi-alert-octagon-outline me-1"></i>A revisar: valor declarado mayor al máximo
+                                    </h5>
+                                    <span id="badge_revisar" class="badge bg-danger"></span>
+                                </div>
+                                <div class="card-body pt-2">
+                                    <p class="text-muted font-13 mb-2" id="texto_revisar"></p>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0"
+                                               id="tabla_revisar" style="font-size:12px">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="text-nowrap">Fecha</th>
+                                                    <th class="text-nowrap">Comprobante</th>
+                                                    <th>Cliente</th>
+                                                    <th class="text-end text-nowrap">Val. Declarado</th>
+                                                    <th class="text-nowrap">Origen</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
                                         </table>
                                     </div>
                                 </div>
