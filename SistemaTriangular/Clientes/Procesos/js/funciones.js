@@ -1777,6 +1777,70 @@ $("#modificar_condicion_facturacion").click(function () {
   document.getElementById("condicion_div").style.display = "none";
 });
 
+$("#relaciones_tabla").on("click", ".editar-id-proveedor", function () {
+  var table = $("#relaciones_tabla").DataTable();
+  var idHijo = Number(this.dataset.id);
+  var row = table.row(function (index, data) {
+    return Number(data.id) === idHijo;
+  }).data();
+  if (!row) return;
+
+  var idPadre = $("#codigo").val();
+  var idActual = row.idProveedor == null ? "" : String(row.idProveedor);
+
+  Swal.fire({
+    title: "Editar Id Proveedor",
+    text: row.nombrecliente || "",
+    input: "text",
+    inputLabel: "Id Proveedor",
+    inputValue: idActual,
+    inputAttributes: { inputmode: "numeric" },
+    showCancelButton: true,
+    confirmButtonText: "Guardar",
+    cancelButtonText: "Cancelar",
+    showLoaderOnConfirm: true,
+    allowOutsideClick: function () {
+      return !Swal.isLoading();
+    },
+    inputValidator: function (value) {
+      if (!/^\d+$/.test(value.trim())) {
+        return "Ingresá un número entero mayor o igual a cero.";
+      }
+    },
+    preConfirm: function (value) {
+      value = value.trim().replace(/^0+(?=\d)/, "");
+      if (value === idActual) return { changed: false };
+
+      return $.ajax({
+        data: {
+          EditarIdProveedorRelacion: 1,
+          id_padre: idPadre,
+          id_hijo: idHijo,
+          idProveedor: value,
+        },
+        url: "Procesos/php/funciones.php",
+        type: "post",
+        dataType: "json",
+      }).then(function (response) {
+        if (response.success !== 1) {
+          Swal.showValidationMessage(response.error || "No se pudo guardar el Id Proveedor.");
+          return false;
+        }
+        return { changed: true };
+      }, function () {
+        Swal.showValidationMessage("No se pudo guardar el Id Proveedor.");
+        return false;
+      });
+    },
+  }).then(function (result) {
+    if (!result.isConfirmed || !result.value.changed) return;
+    toast("success", "Registro actualizado", "Se guardó el Id Proveedor.");
+    if ($("#codigo").val() === idPadre) {
+      $("#relaciones_tabla").DataTable().ajax.reload(null, false);
+    }
+  });
+});
+
 $("#agregar_relacionado").change(function () {
   var idHijo = $(this).val();
   if (!idHijo) return;
@@ -2379,10 +2443,14 @@ $("#buscarcliente").change(function () {
             {
               data: "id",
               orderable: false,
-              className: "dt-body-center",
+              className: "dt-body-center text-nowrap",
               render: function (data, type, row) {
                 var nombre = (row.nombrecliente || "").replace(/'/g, "\\'");
                 return (
+                  '<button type="button" class="btn btn-link p-0 me-2 editar-id-proveedor" data-id="' +
+                  Number(row.id) +
+                  '" title="Editar Id Proveedor" aria-label="Editar Id Proveedor">' +
+                  '<i class="mdi mdi-18px mdi-pencil text-warning" aria-hidden="true"></i></button>' +
                   "<a href='#' onclick=\"desvincularRelacion(" +
                   row.id +
                   ",'" +

@@ -656,6 +656,46 @@ if (isset($_POST['ConfirmarRelacion'])) {
   }
 }
 
+if (isset($_POST['EditarIdProveedorRelacion'])) {
+  header('Content-Type: application/json; charset=utf-8');
+
+  $idPadre = filter_var($_POST['id_padre'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+  $idHijo = filter_var($_POST['id_hijo'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+  $idProveedor = filter_var($_POST['idProveedor'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+  if ($idPadre === false || $idHijo === false || $idProveedor === false) {
+    echo json_encode(['success' => 0, 'error' => 'Ingresá un Id Proveedor válido.']);
+    exit;
+  }
+
+  $relacion = (string) $idPadre;
+  try {
+    $stmt = $mysqli->prepare("UPDATE Clientes SET idProveedor = ? WHERE id = ? AND Relacion = ? LIMIT 1");
+    if (!$stmt || !$stmt->bind_param("iis", $idProveedor, $idHijo, $relacion) || !$stmt->execute()) {
+      throw new RuntimeException('No se pudo actualizar el Id Proveedor.');
+    }
+
+    $actualizado = $stmt->affected_rows === 1;
+    $stmt->close();
+
+    if (!$actualizado) {
+      $stmt = $mysqli->prepare("SELECT id FROM Clientes WHERE id = ? AND Relacion = ? AND idProveedor = ? LIMIT 1");
+      if (!$stmt || !$stmt->bind_param("isi", $idHijo, $relacion, $idProveedor) || !$stmt->execute()) {
+        throw new RuntimeException('No se pudo verificar el Id Proveedor.');
+      }
+      $actualizado = $stmt->get_result()->num_rows === 1;
+      $stmt->close();
+    }
+
+    echo json_encode($actualizado
+      ? ['success' => 1]
+      : ['success' => 0, 'error' => 'El cliente ya no pertenece a esta relación.']);
+  } catch (RuntimeException $e) {
+    error_log('EditarIdProveedorRelacion: ' . $e->getMessage());
+    echo json_encode(['success' => 0, 'error' => 'No se pudo guardar el Id Proveedor.']);
+  }
+  exit;
+}
+
 if (isset($_POST['DesvincularRelacion'])) {
 
   $id = intval($_POST['id'] ?? 0);
