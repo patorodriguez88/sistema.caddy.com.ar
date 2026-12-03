@@ -1780,9 +1780,10 @@ $("#modificar_condicion_facturacion").click(function () {
 $("#relaciones_tabla").on("click", ".editar-id-proveedor", function () {
   var table = $("#relaciones_tabla").DataTable();
   var idHijo = Number(this.dataset.id);
-  var row = table.row(function (index, data) {
+  function esClienteRelacionado(index, data) {
     return Number(data.id) === idHijo;
-  }).data();
+  }
+  var row = table.row(esClienteRelacionado).data();
   if (!row) return;
 
   var idPadre = $("#codigo").val();
@@ -1826,7 +1827,7 @@ $("#relaciones_tabla").on("click", ".editar-id-proveedor", function () {
           Swal.showValidationMessage(response.error || "No se pudo guardar el Id Proveedor.");
           return false;
         }
-        return { changed: true };
+        return { changed: true, idProveedor: value };
       }, function () {
         Swal.showValidationMessage("No se pudo guardar el Id Proveedor.");
         return false;
@@ -1834,10 +1835,15 @@ $("#relaciones_tabla").on("click", ".editar-id-proveedor", function () {
     },
   }).then(function (result) {
     if (!result.isConfirmed || !result.value.changed) return;
-    toast("success", "Registro actualizado", "Se guardó el Id Proveedor.");
     if ($("#codigo").val() === idPadre) {
-      $("#relaciones_tabla").DataTable().ajax.reload(null, false);
+      var filaActual = $("#relaciones_tabla").DataTable().row(esClienteRelacionado);
+      var datosActuales = filaActual.data();
+      if (datosActuales) {
+        datosActuales.idProveedor = result.value.idProveedor;
+        filaActual.invalidate("data").draw(false);
+      }
     }
+    toast("success", "Registro actualizado", "Se guardó el Id Proveedor.");
   });
 });
 
