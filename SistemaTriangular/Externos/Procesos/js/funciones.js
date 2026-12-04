@@ -1800,8 +1800,12 @@ function prellenarImportesFactura() {
     $("#fact_neto, #fact_iva").val("");
     $("#fact_exento").val(total.toFixed(2));
   } else {
-    $("#fact_neto").val(total.toFixed(2));
-    $("#fact_iva").val((total * 0.21).toFixed(2));
+    // Lo liquidado ya incluye IVA (las tarifas de externos son finales): el neto sale de
+    // dividir por 1,21 y el IVA es la diferencia, así Neto + IVA da justo el total liquidado.
+    // Antes se tomaba el total como neto y se le sumaba el 21% (caso Valverde, Asana 27/11).
+    const neto = Math.round((total / 1.21) * 100) / 100;
+    $("#fact_neto").val(neto.toFixed(2));
+    $("#fact_iva").val((Math.round((total - neto) * 100) / 100).toFixed(2));
     $("#fact_exento").val("");
   }
   ajustarCamposPorTipo();
