@@ -77,6 +77,14 @@ $(document).ready(function () {
     icono.addClass(guardado === "dark" ? "ri-sun-line" : "ri-moon-line");
   }
 
+  // Al ir al Caddy CRM (ícono de la barra o "Abrir en CRM"), se le pasa el modo claro/oscuro elegido acá:
+  // el CRM está en otro dominio y no puede leer esta preferencia.
+  $(document).on("click", 'a[href*="crm_pase.php"]', function () {
+    var u = new URL(this.href, location.href);
+    u.searchParams.set("tema", localStorage.getItem("modo-tema") === "dark" ? "dark" : "light");
+    this.href = u.toString();
+  });
+
   // Activar/desactivar pantalla completa
   $(document).on("click", '[data-toggle="fullscreen"]', function (e) {
     e.preventDefault(); // ⚠️ muy importante para evitar el refresh

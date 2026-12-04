@@ -35,5 +35,8 @@ try {
 $volver = (string) ($_GET['volver'] ?? '');
 $volver = preg_match('#^/[A-Za-z0-9_./?=&%-]*$#', $volver) && !str_starts_with($volver, '//') ? $volver : '';
 
+// Modo claro/oscuro elegido en el sistema (lo agrega Menu/js/funciones.js al link): el CRM arranca igual.
+$tema = in_array($_GET['tema'] ?? '', ['light', 'dark'], true) ? $_GET['tema'] : '';
+
 header('Cache-Control: no-store');
-header('Location: ' . $crm . '/entrar.php?pase=' . $pase . ($volver !== '' ? '&volver=' . urlencode($volver) : ''));
+header('Location: ' . $crm . '/entrar.php?pase=' . $pase . ($volver !== '' ? '&volver=' . urlencode($volver) : '') . ($tema !== '' ? '&tema=' . $tema : ''));
