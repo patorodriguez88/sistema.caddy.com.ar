@@ -2374,6 +2374,15 @@
                                                 </div>
                                                 <div class="row mt-4">
                                                     <div class="col-lg-8">
+                                                        <h5 class="mb-0"><i class="mdi mdi-storefront-outline me-1"></i>Tienda Nube</h5>
+                                                        <small class="text-muted d-block mt-1">Estado de la app de Caddy en la tienda del cliente. La conecta el cliente desde su Tienda Nube (instalando la app); si la desinstala, Tienda Nube nos avisa y queda como "Desinstalada".</small>
+                                                        <div class="border rounded p-2 mt-2" id="tiendanube_estado">
+                                                            <div class="text-muted" style="font-size:13px">Cargando...</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="row mt-4">
+                                                    <div class="col-lg-8">
                                                         <div class="d-flex justify-content-between align-items-center">
                                                             <h5 class="mb-0"><i class="mdi mdi-key-chain-variant me-1"></i>Claves de integración</h5>
                                                             <button id="btn_crear_clave_integracion" type="button" class="btn btn-sm btn-success" style="display:none">

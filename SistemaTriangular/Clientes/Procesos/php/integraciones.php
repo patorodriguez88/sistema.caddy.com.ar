@@ -36,6 +36,56 @@ if (isset($_POST['ListarClavesIntegracion'])) {
   responder(['data' => $rows]);
 }
 
+// Estado de Tienda Nube del cliente (solo lectura). Lo que se guarda en Clientes:
+//  - user_id_tn: id de la tienda (queda aunque desinstalen, hasta store/redact);
+//  - token_tiendanube: lo graba la plataforma al instalar la app; app/uninstalled lo borra;
+//  - carrier_id_tn: el medio de envío "Caddy" creado en la tienda (sin él, el checkout no nos cotiza).
+// La actividad real sale de Cotizaciones (Observaciones='Tienda Nube') y PreVenta (API_TIENDANUBE).
+if (isset($_POST['EstadoTiendaNube'])) {
+  $idCliente = intval($_POST['id'] ?? 0);
+  if ($idCliente <= 0) responder(['estado' => 'no_conectada']);
+
+  $stmt = $mysqli->prepare("SELECT user_id_tn, carrier_id_tn, FechaConexionTN,
+                                   IFNULL(token_tiendanube, '') <> '' AS tiene_token
+                            FROM Clientes WHERE id = ? LIMIT 1");
+  $stmt->bind_param("i", $idCliente);
+  $stmt->execute();
+  $c = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
+
+  $tienda = trim((string) ($c['user_id_tn'] ?? ''));
+  if (!$c || $tienda === '' || $tienda === '0') responder(['estado' => 'no_conectada']);
+
+  $tieneToken = (int) $c['tiene_token'] === 1;
+  $tieneCarrier = (int) ($c['carrier_id_tn'] ?? 0) > 0;
+  $estado = $tieneToken && $tieneCarrier ? 'conectada' : ($tieneToken ? 'sin_carrier' : 'desinstalada');
+
+  $stmt = $mysqli->prepare("SELECT MAX(Fecha) AS ultima, SUM(Fecha >= CURDATE() - INTERVAL 30 DAY) AS ult30
+                            FROM Cotizaciones WHERE NCliente = ? AND Observaciones = 'Tienda Nube'");
+  $stmt->bind_param("i", $idCliente);
+  $stmt->execute();
+  $cot = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
+
+  $stmt = $mysqli->prepare("SELECT MAX(Fecha) AS ultimo, SUM(Fecha >= CURDATE() - INTERVAL 30 DAY) AS ult30
+                            FROM PreVenta WHERE NCliente = ? AND TipoDeComprobante = 'API_TIENDANUBE' AND Eliminado = 0");
+  $stmt->bind_param("i", $idCliente);
+  $stmt->execute();
+  $ped = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
+
+  responder([
+    'estado'            => $estado,
+    'tienda'            => $tienda,
+    'carrier'           => $tieneCarrier ? (string) $c['carrier_id_tn'] : null,
+    'conectada_desde'   => $c['FechaConexionTN'],
+    'ultima_cotizacion' => $cot['ultima'] ?? null,
+    'cotizaciones_30d'  => (int) ($cot['ult30'] ?? 0),
+    'ultimo_pedido'     => $ped['ultimo'] ?? null,
+    'pedidos_30d'       => (int) ($ped['ult30'] ?? 0),
+  ]);
+}
+
 if (isset($_POST['CrearClaveIntegracion'])) {
   $idCliente = intval($_POST['id'] ?? 0);
   $nombre = trim((string) ($_POST['nombre'] ?? ''));
