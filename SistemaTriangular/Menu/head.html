@@ -125,7 +125,7 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
       <span
         class="text-muted d-none d-sm-inline-block"
         style="font-size: 10px; white-space: nowrap; align-self: flex-end; margin-bottom: 8px;"
-        >v.26.12.3</span
+        >v.26.12.4</span
       >
 
       <!-- Sidebar Menu Toggle Button -->
@@ -181,6 +181,14 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
           title="Buscar código de seguimiento"
         >
           <i class="ri-search-line font-22"></i>
+        </a>
+      </li>
+
+      <!-- CRM (app aparte en su propio dominio): entra sin pedir contraseña con un pase de un solo uso
+           (crm_pase.php). Quién tiene acceso lo decide el propio CRM (CRM → Equipo). -->
+      <li class="d-none d-sm-inline-block">
+        <a class="nav-link" href="/SistemaTriangular/crm_pase.php" target="_blank" rel="noopener" title="CRM de clientes">
+          <i class="ri-contacts-book-2-line font-22"></i>
         </a>
       </li>
 
