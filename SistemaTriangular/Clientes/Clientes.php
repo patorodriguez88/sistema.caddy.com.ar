@@ -1927,7 +1927,7 @@
                                                         <span class="text-muted small">Responsable: <b class="text-dark" id="crm_resp">—</b></span>
                                                         <span class="text-muted small flex-grow-1" id="crm_ultimo"></span>
                                                         <span class="small" id="crm_ops"></span>
-                                                        <a class="btn btn-sm btn-primary" id="crm_abrir" href="#" target="_blank" rel="noopener"><i class="mdi mdi-open-in-new"></i> Abrir en CRM</a>
+                                                        <a class="btn btn-sm btn-primary" id="crm_abrir" href="#"><i class="mdi mdi-open-in-new"></i> Abrir en CRM</a>
                                                     </div>
                                                 </div>
 
