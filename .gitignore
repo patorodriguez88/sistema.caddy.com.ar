@@ -36,3 +36,6 @@ SistemaTriangular/Empleados/Tareas/adjuntos/*
 *.sql.zip
 *.bak
 SistemaTriangular/Funciones/myphp-backup-files/
+
+# CRM: repo propio (patorodriguez88/crm-caddy), se despliega en /crm
+/crm/
