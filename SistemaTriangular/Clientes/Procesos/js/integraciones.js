@@ -7,6 +7,7 @@ function claveIntEsc(texto) {
 
 function cargarClavesIntegracion(clienteId) {
   cargarEstadoTiendaNube(clienteId);
+  cargarResumenCrm(clienteId);
   $("#btn_crear_clave_integracion").data("cliente-id", clienteId).show();
   $.ajax({
     data: { ListarClavesIntegracion: 1, id: clienteId },
@@ -209,6 +210,33 @@ function cargarEstadoTiendaNube(clienteId) {
     },
     error: function () {
       $box.html('<div class="text-danger" style="font-size:13px">No se pudo consultar el estado de Tienda Nube.</div>');
+    },
+  });
+}
+
+// ── Caddy CRM: resumen del cliente en el Tablero de la ficha ──────────────────────────
+function cargarResumenCrm(clienteId) {
+  var $b = $("#crm_bloque").hide();
+  $.ajax({
+    data: { id: clienteId },
+    url: "Procesos/php/crm_resumen.php",
+    type: "post",
+    dataType: "json",
+    success: function (r) {
+      if (!r || !r.crm) return; // CRM no disponible en este servidor: no se muestra nada
+      var niveles = {
+        verde: ["#e3f9f1", "#08a77a", "Saludable"], amarillo: ["#fff5dd", "#b98300", "Atención"],
+        rojo: ["#ffe9ee", "#d93b5c", "En riesgo"], inactivo: ["#f1f3f7", "#6c757d", "Inactivo"],
+      };
+      var n = niveles[r.nivel] || niveles.inactivo;
+      $("#crm_salud").html('<span class="badge rounded-pill" style="background:' + n[0] + ";color:" + n[1] + '" title="' + claveIntEsc(r.motivo || "") + '">● ' + n[2] + (r.score !== null ? " · " + r.score : "") + "</span>");
+      $("#crm_resp").text(r.responsable || "Sin asignar");
+      $("#crm_ultimo").html(r.ultimo
+        ? "Último contacto: <b>" + claveIntEsc(r.ultimo.fecha) + "</b> · " + claveIntEsc(r.ultimo.quien) + ' <span class="fst-italic">“' + claveIntEsc(r.ultimo.nota) + "”</span>"
+        : (r.motivo ? '<span class="text-danger">' + claveIntEsc(r.motivo) + "</span>" : "Sin contactos registrados en el CRM"));
+      $("#crm_ops").html(r.oportunidades ? '<i class="mdi mdi-briefcase-outline"></i> ' + r.oportunidades + " oportunidad(es) abierta(s)" : "");
+      $("#crm_abrir").attr("href", "/SistemaTriangular/crm_pase.php?volver=" + encodeURIComponent("/cliente.php?id=" + parseInt(clienteId, 10)));
+      $b.show();
     },
   });
 }
