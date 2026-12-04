@@ -6,6 +6,7 @@ function claveIntEsc(texto) {
 }
 
 function cargarClavesIntegracion(clienteId) {
+  cargarEstadoTiendaNube(clienteId);
   $("#btn_crear_clave_integracion").data("cliente-id", clienteId).show();
   $.ajax({
     data: { ListarClavesIntegracion: 1, id: clienteId },
@@ -164,3 +165,50 @@ $("#claves_integracion_lista").on("click", ".btn-revocar-clave-integracion", fun
     });
   });
 });
+
+// ── Tienda Nube: estado de la app en la tienda del cliente (solo lectura) ──────────────
+function fechaCorta(f) {
+  if (!f) return "nunca";
+  var p = String(f).slice(0, 10).split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : f;
+}
+
+function cargarEstadoTiendaNube(clienteId) {
+  var $box = $("#tiendanube_estado").html('<div class="text-muted" style="font-size:13px">Cargando...</div>');
+  $.ajax({
+    data: { EstadoTiendaNube: 1, id: clienteId },
+    url: "Procesos/php/integraciones.php",
+    type: "post",
+    dataType: "json",
+    success: function (r) {
+      if (!r || r.estado === "no_conectada") {
+        $box.html('<span class="badge bg-secondary">No conectada</span> <small class="text-muted ms-1">Este cliente no instaló la app de Caddy en Tienda Nube.</small>');
+        return;
+      }
+      var badges = {
+        conectada: '<span class="badge bg-success">Conectada</span>',
+        sin_carrier: '<span class="badge bg-warning text-dark">Conectada sin medio de envío</span>',
+        desinstalada: '<span class="badge bg-danger">Desinstalada</span>',
+      };
+      var ayuda = {
+        conectada: "",
+        sin_carrier: '<div class="text-warning mt-1" style="font-size:12px">Tiene la app instalada pero falta el medio de envío "Caddy" en la tienda: el checkout no nos cotiza. Hay que volver a crearlo desde la plataforma (Integraciones → Tienda Nube).</div>',
+        desinstalada: '<div class="text-danger mt-1" style="font-size:12px">El cliente desinstaló la app de Caddy en su Tienda Nube (o Tienda Nube la dio de baja). Para volver a integrarse tiene que instalarla de nuevo desde su tienda; no se arregla desde acá.</div>',
+      };
+      $box.html(
+        (badges[r.estado] || "") +
+          ' <small class="text-muted ms-1">Tienda ' + claveIntEsc(r.tienda) +
+          (r.carrier ? " · medio de envío " + claveIntEsc(r.carrier) : "") +
+          (r.conectada_desde ? " · conectada el " + fechaCorta(r.conectada_desde) : "") +
+          "</small>" +
+          '<div class="mt-1" style="font-size:12px">Última cotización en su checkout: <b>' + fechaCorta(r.ultima_cotizacion) +
+          "</b> (" + r.cotizaciones_30d + " en 30 días) · Último pedido recibido: <b>" + fechaCorta(r.ultimo_pedido) +
+          "</b> (" + r.pedidos_30d + " en 30 días)</div>" +
+          (ayuda[r.estado] || ""),
+      );
+    },
+    error: function () {
+      $box.html('<div class="text-danger" style="font-size:13px">No se pudo consultar el estado de Tienda Nube.</div>');
+    },
+  });
+}
