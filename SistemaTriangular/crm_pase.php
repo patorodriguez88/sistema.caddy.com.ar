@@ -31,5 +31,9 @@ try {
     header('Location: ' . $crm . '/login.php');
     exit;
 }
+// A qué pantalla del CRM ir (ej. la ficha de un cliente desde el Tablero): solo rutas internas del CRM.
+$volver = (string) ($_GET['volver'] ?? '');
+$volver = preg_match('#^/[A-Za-z0-9_./?=&%-]*$#', $volver) && !str_starts_with($volver, '//') ? $volver : '';
+
 header('Cache-Control: no-store');
-header('Location: ' . $crm . '/entrar.php?pase=' . $pase);
+header('Location: ' . $crm . '/entrar.php?pase=' . $pase . ($volver !== '' ? '&volver=' . urlencode($volver) : ''));

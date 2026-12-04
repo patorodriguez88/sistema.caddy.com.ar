@@ -1891,6 +1891,17 @@
                                         <div class="row">
                                             <div class="col-sm-12">
                                                 <h4 class="mt-2">Tablero</h4>
+                                                <!-- Caddy CRM: responsable, salud, último contacto y oportunidades (Procesos/php/crm_resumen.php) -->
+                                                <div class="card mb-3 border-0 shadow-sm" id="crm_bloque" style="display:none;background:linear-gradient(90deg,#f3f4ff,#fff 60%)">
+                                                    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-3">
+                                                        <span class="fw-bold" style="color:#727cf5"><i class="mdi mdi-account-heart-outline"></i> Caddy CRM</span>
+                                                        <span id="crm_salud"></span>
+                                                        <span class="text-muted small">Responsable: <b class="text-dark" id="crm_resp">—</b></span>
+                                                        <span class="text-muted small flex-grow-1" id="crm_ultimo"></span>
+                                                        <span class="small" id="crm_ops"></span>
+                                                        <a class="btn btn-sm btn-primary" id="crm_abrir" href="#" target="_blank" rel="noopener"><i class="mdi mdi-open-in-new"></i> Abrir en CRM</a>
+                                                    </div>
+                                                </div>
 
                                                 <div class="row">
                                                     <div class="col-xl-3 col-lg-6">
