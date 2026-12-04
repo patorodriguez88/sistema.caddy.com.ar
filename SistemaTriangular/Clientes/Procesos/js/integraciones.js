@@ -192,8 +192,8 @@ function cargarEstadoTiendaNube(clienteId) {
       };
       var ayuda = {
         conectada: "",
-        sin_carrier: '<div class="text-warning mt-1" style="font-size:12px">Tiene la app instalada pero falta el medio de envío "Caddy" en la tienda: el checkout no nos cotiza. Hay que volver a crearlo desde la plataforma (Integraciones → Tienda Nube).</div>',
-        desinstalada: '<div class="text-danger mt-1" style="font-size:12px">El cliente desinstaló la app de Caddy en su Tienda Nube (o Tienda Nube la dio de baja). Para volver a integrarse tiene que instalarla de nuevo desde su tienda; no se arregla desde acá.</div>',
+        sin_carrier: '<div class="text-warning mt-1" style="font-size:12px">Tiene la app instalada pero falta el medio de envío "Caddy" en la tienda: el checkout no nos cotiza. El cliente lo vuelve a crear desde plataforma.caddy.com.ar → Integraciones → Tienda Nube → "Conectar con Tienda Nube".</div>',
+        desinstalada: '<div class="text-danger mt-1" style="font-size:12px">El cliente desinstaló la app de Caddy en su Tienda Nube. Para volver a integrarse tiene que entrar a plataforma.caddy.com.ar con su usuario → Integraciones → Tienda Nube → "Conectar con Tienda Nube" y autorizar (en la tienda de apps de Tienda Nube no aparece: la app todavía no está homologada).</div>',
       };
       $box.html(
         (badges[r.estado] || "") +
