@@ -9,6 +9,12 @@ require_once __DIR__ . '/../Conexion/sesion.php';
 iniciarSesionSistema();
 $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
 ?>
+<!-- Íconos que usan la barra y el menú (Remix "ri-", Unicons "uil-", Material "mdi-"). Se cargan acá para que se
+     vean en TODAS las pantallas: 19 no los incluían y el menú (Cotizador, Asignaciones, Presentismo, etc.) quedaba
+     sin íconos. Si la pantalla ya los carga, el navegador usa la misma copia. -->
+<link href="/SistemaTriangular/hyper/dist/assets/css/remixicon/remixicon.css" rel="stylesheet" type="text/css" />
+<link href="/SistemaTriangular/hyper/dist/assets/css/unicons/css/unicons.css" rel="stylesheet" type="text/css" />
+<link href="/SistemaTriangular/hyper/dist/assets/css/mdi/css/materialdesignicons.min.css" rel="stylesheet" type="text/css" />
 <!-- Tarjeta de usuario del topbar (a pedido, 2026-09-22: "mas
      copado/profesional, mas balanceado") - el badge de entorno antes era
      un .badge.rounded-pill de Bootstrap: al vivir en una columna flex sin
@@ -81,10 +87,10 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
     <div class="d-flex align-items-center gap-lg-2 gap-1">
       <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
            tema (claro/oscuro); la versión queda chiquita al lado. -->
-      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.9">
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.10">
         <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
         <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
-        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.9</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.10</span>
       </a>
       <style>
         .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
