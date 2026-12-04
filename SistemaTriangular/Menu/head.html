@@ -81,10 +81,10 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
     <div class="d-flex align-items-center gap-lg-2 gap-1">
       <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
            tema (claro/oscuro); la versión queda chiquita al lado. -->
-      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.8">
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.9">
         <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
         <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
-        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.8</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.9</span>
       </a>
       <style>
         .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
@@ -283,7 +283,7 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
            puente al TMS. Entra sin contraseña con un pase de un solo uso (crm_pase.php) y con el mismo modo
            claro/oscuro (Menu/js/funciones.js). Quién tiene acceso lo decide el CRM (CRM → Equipo). -->
       <li class="d-flex align-items-center">
-        <a class="caddy-puente" href="/SistemaTriangular/crm_pase.php" target="_blank" rel="noopener" title="Ir al Caddy CRM">
+        <a class="caddy-puente" href="/SistemaTriangular/crm_pase.php" title="Ir al Caddy CRM">
           <i class="ri-door-open-line"></i><span>CRM</span>
         </a>
       </li>
@@ -294,14 +294,26 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
         .caddy-puente:hover { background: #727cf5; color: #fff; }
       </style>
       <script>
-        // Al ir al CRM (puente o "Abrir en CRM" de la ficha) se le pasa el modo claro/oscuro que se está viendo:
-        // el CRM está en otro dominio y no puede leerlo. El sistema tiene dos mecanismos de tema: vale el aplicado.
+        // Puente TMS ↔ CRM: una sola pestaña de cada uno. Esta se llama "caddy_tms" y la del CRM "caddy_crm".
+        //  - Puerta "CRM": si la pestaña del CRM ya está abierta, va a esa SIN recargarla; si no, la abre.
+        //  - "Abrir en CRM" de la ficha (lleva volver=…): lleva la pestaña del CRM a ese cliente.
+        // Se le pasa el modo claro/oscuro que se está viendo (el CRM está en otro dominio y no lo puede leer).
+        window.name = "caddy_tms";
+        window.caddyIrA = function (nombre, url, navegar) {
+          var w = window.open("", nombre);
+          if (!w) { window.open(url, "_blank"); return; } // bloqueador de ventanas: abre normal
+          var nueva = false;
+          try { nueva = w.location.href === "about:blank"; } catch (err) { nueva = false; } // otro dominio = ya abierta
+          if (nueva || navegar) w.location.href = url;
+          w.focus();
+        };
         document.addEventListener("click", function (e) {
           var a = e.target.closest && e.target.closest('a[href*="crm_pase.php"]');
-          if (!a) return;
+          if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; // Cmd/Ctrl+clic: como siempre
+          e.preventDefault();
           var u = new URL(a.getAttribute("href"), location.href);
           u.searchParams.set("tema", document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light");
-          a.href = u.toString();
+          window.caddyIrA("caddy_crm", u.toString(), u.searchParams.has("volver"));
         }, true);
       </script>
     </ul>
