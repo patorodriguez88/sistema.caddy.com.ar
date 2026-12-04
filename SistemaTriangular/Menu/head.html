@@ -79,54 +79,21 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
 <div class="navbar-custom">
   <div class="topbar container-fluid">
     <div class="d-flex align-items-center gap-lg-2 gap-1">
-      <!-- Topbar Brand Logo -->
-      <div class="logo-topbar" style="position: relative;">
-        <!-- Logo light -->
-        <a href="/SistemaTriangular/Inicio/Cpanel.php" class="logo-light">
-          <span class="logo-lg">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="Logo Caddy"
-              style="width: 145px; height: 55px"
-            />
-          </span>
-          <span class="logo-sm">
-            <img
-              src="/SistemaTriangular/images/favicon/apple-icon.png"
-              alt="small logo"
-              style="width: 100px; height: 40px"
-            />
-          </span>
-        </a>
-
-        <!-- Logo Dark -->
-        <a href="/SistemaTriangular/Inicio/Cpanel.php" class="logo-dark">
-          <span class="logo-lg">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="dark logo"
-              style="width: 145px; height: 55px"
-            />
-          </span>
-          <span class="logo-sm">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="small logo"
-              style="width: 105px; height: 40px"
-            />
-          </span>
-        </a>
-      </div>
-
-      <!-- Version del sistema: mismo numero que inicio.php, subir los dos en cada push a develop/main.
-           Formato AAMM.NN: año y mes de 2 digitos + numero de actualizacion, que vuelve a 0
-           al empezar un mes nuevo. En el flujo normal del flex (no position:absolute) para
-           que no quede mal posicionada al cambiar entre logo grande/chico o claro/oscuro. -->
-      <span
-        class="text-muted d-none d-sm-inline-block"
-        style="font-size: 10px; white-space: nowrap; align-self: flex-end; margin-bottom: 8px;"
-        ><b style="color:#e24f30;letter-spacing:.04em">Caddy TMS</b> · v.26.12.6</span
-      >
+      <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
+           tema (claro/oscuro); la versión queda chiquita al lado. -->
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.7">
+        <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
+        <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.7</span>
+      </a>
+      <style>
+        .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
+        .caddy-marca img { width: 34px; height: 34px; border-radius: 9px; background: #fff; padding: 3px; box-shadow: 0 2px 8px rgba(226, 79, 48, .18); }
+        .caddy-marca-txt { font-size: 1.15rem; font-weight: 600; color: var(--ct-body-color, #2b2f3a); white-space: nowrap; letter-spacing: .01em; }
+        .caddy-marca-txt b { color: #e24f30; font-weight: 800; }
+        .caddy-marca-ver { font-size: 10px; color: var(--ct-secondary-color, #98a6ad); align-self: flex-end; margin-bottom: 6px; white-space: nowrap; }
+        @media (max-width: 575px) { .caddy-marca-txt { display: none; } }
+      </style>
 
       <!-- Sidebar Menu Toggle Button -->
       <button class="button-toggle-menu">
