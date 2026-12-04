@@ -134,6 +134,33 @@ function cotFueraDeCordoba(array $localidades, float $km = 0.0): bool
 $action = (string) ($_POST['action'] ?? $_GET['action'] ?? '');
 
 // ---------------------------------------------------------------------------
+// clientes: buscador del campo Cliente (nombre, número o CUIT). Si no está, la cotización
+// sigue a nombre del texto escrito (cliente nuevo / prospecto), sin idCliente.
+// ---------------------------------------------------------------------------
+if ($action === 'clientes') {
+    $q = trim((string) ($_POST['q'] ?? ''));
+    $out = [];
+    if (mb_strlen($q) >= 2) {
+        $like = '%' . $q . '%';
+        $num = ctype_digit($q) ? (int) $q : -1;
+        $st = $mysqli->prepare("SELECT id, nombrecliente, Cuit, Ciudad, Direccion FROM Clientes
+                                WHERE Eliminado = 0 AND (nombrecliente LIKE ? OR id = ? OR REPLACE(Cuit, '-', '') LIKE ?)
+                                ORDER BY (id = ?) DESC, nombrecliente LIMIT 12");
+        $cuit = '%' . preg_replace('/\D/', '', $q) . '%';
+        if ($cuit === '%%') $cuit = '-';
+        $st->bind_param('sisi', $like, $num, $cuit, $num);
+        $st->execute();
+        foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+            $out[] = ['id' => (int) $r['id'], 'nombre' => (string) $r['nombrecliente'], 'cuit' => (string) $r['Cuit'],
+                      'ciudad' => (string) $r['Ciudad'], 'direccion' => (string) $r['Direccion']];
+        }
+        $st->close();
+    }
+    echo json_encode(['ok' => true, 'clientes' => $out], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
 // opciones
 // ---------------------------------------------------------------------------
 if ($action === 'opciones') {

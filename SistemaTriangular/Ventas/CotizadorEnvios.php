@@ -208,7 +208,12 @@
                                         <input type="text" class="form-control mb-2" id="cot_titulo" placeholder="Ej: Envío mensual a sucursales VM" maxlength="140">
 
                                         <label class="form-label mb-1">Cliente</label>
-                                        <input type="text" class="form-control mb-2" id="cot_cliente" placeholder="Razón social (o Consumidor Final)">
+                                        <!-- Buscador de clientes de la base (Procesos/js/cotizador_clientes.js); si no está, queda como cliente nuevo -->
+                                        <div class="position-relative mb-2">
+                                            <input type="text" class="form-control" id="cot_cliente" placeholder="Buscá un cliente (nombre, N° o CUIT) o escribí uno nuevo" autocomplete="off">
+                                            <div class="list-group position-absolute w-100 shadow-sm d-none" id="cot_cliente_sug" style="z-index:1060;max-height:280px;overflow:auto"></div>
+                                            <div class="small mt-1" id="cot_cliente_info"></div>
+                                        </div>
                                         <input type="hidden" id="cot_idcliente">
 
                                         <label class="form-label mb-1">Recorrido</label>
@@ -565,6 +570,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="../Funciones/js/alertas.js"></script>
     <script src="Procesos/js/cotizador_envios.js?v=<?php echo @filemtime(__DIR__ . '/Procesos/js/cotizador_envios.js') ?: time(); ?>"></script>
+    <script src="Procesos/js/cotizador_clientes.js?v=<?php echo @filemtime(__DIR__ . '/Procesos/js/cotizador_clientes.js') ?: time(); ?>"></script>
     <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB17Mk6S2Yfzjl3HPQ1usMMC8R29fYFQm8&libraries=places&callback=initMap"></script>
 </body>
 
