@@ -85,6 +85,9 @@ controlarAccesoAlSistema(); ?>
               <?php if (tieneMenuPermiso('Home', 'Resultados')): ?>
               <a href="/SistemaTriangular/Inicio/dashboard_.php" class="dropdown-item">Resultados del negocio</a>
               <?php endif; ?>
+              <?php if (tieneMenuPermiso('Home', 'Indicadores')): ?>
+              <a href="/SistemaTriangular/Inicio/Indicadores.php" class="dropdown-item">Indicadores</a>
+              <?php endif; ?>
             </div>
           </li>
           <?php endif; ?>
