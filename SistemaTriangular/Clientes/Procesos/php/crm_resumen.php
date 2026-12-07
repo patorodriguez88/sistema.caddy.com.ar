@@ -28,6 +28,7 @@ if (!function_exists('crm_pesos')) {
 }
 
 try {
+    require_once __DIR__ . '/../../../Inicio/php/kpi_calculo.php'; // la salud usa el FDR/OTD del cliente
     require_once $carpeta . '/inc/salud.php';
     $m = crm_metricas($mysqli, [$id])[$id] ?? null;
 

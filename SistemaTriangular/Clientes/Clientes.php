@@ -1903,6 +1903,17 @@
                                                     </div>
                                                 </div>
 
+                                                <!-- Calidad de servicio: FDR y OTD del cliente (Procesos/js/kpi_cliente.js) -->
+                                                <div class="card mb-3 shadow-sm" id="kpi_cliente_bloque" style="display:none">
+                                                    <div class="card-body py-2 px-3">
+                                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                                            <span class="fw-bold"><i class="mdi mdi-truck-check-outline"></i> Calidad de servicio</span>
+                                                            <span class="text-muted small">cómo le venimos cumpliendo a este cliente · <a href="../Inicio/Indicadores.php">Indicadores</a></span>
+                                                        </div>
+                                                        <div class="table-responsive" id="kpi_cliente_tabla"></div>
+                                                    </div>
+                                                </div>
+
                                                 <div class="row">
                                                     <div class="col-xl-3 col-lg-6">
                                                         <div class="card widget-flat bg-white text-dark">
@@ -3462,6 +3473,7 @@ En la siguiente tabla figuran los clientes relacionados con el cliente principal
     <script src="Procesos/js/webhook.js"></script>
     <!-- claves de integración (WePoint) -->
     <script src="Procesos/js/integraciones.js"></script>
+    <script src="Procesos/js/kpi_cliente.js?v=<?php echo @filemtime(__DIR__ . '/Procesos/js/kpi_cliente.js') ?: time(); ?>"></script>
     <!-- Direcciones -->
     <script async defer
         src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB17Mk6S2Yfzjl3HPQ1usMMC8R29fYFQm8&libraries=places&callback=BuscarDireccion">
