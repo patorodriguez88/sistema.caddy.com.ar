@@ -175,6 +175,108 @@ function kpi_calcular(mysqli $db, string $tipo, array $periodos): array
     return ['empresa' => $e, 'externos' => $externos];
 }
 
+/** Filas del catálogo de unas siglas, por sigla (para mostrar el semáforo fuera de Indicadores). Sin la tabla: vacío. */
+function kpi_catalogo_de(mysqli $db, array $siglas): array
+{
+    try {
+        $in = implode(',', array_map(fn($s) => "'" . $db->real_escape_string((string) $s) . "'", $siglas));
+        $res = $db->query("SELECT Sigla, Nombre, Formula, Unidad, Sentido, Objetivo, Verde, Amarillo FROM kpi_catalogo WHERE Sigla IN ($in)");
+        return $res ? array_column($res->fetch_all(MYSQLI_ASSOC), null, 'Sigla') : [];
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+// ── Calidad de servicio por cliente (el cliente como remitente) ───────────────────────────────────────────────
+// Mismo FDR y OTD que la empresa, pero solo de los envíos del cliente (remitos de TransClientes). Lo muestran la
+// ficha del cliente del TMS (Clientes → Tablero) y la del CRM, y entra en la salud del CRM. Para el cliente vale
+// la ventana de 90 días: con pocos envíos por mes el porcentaje mensual salta mucho.
+
+/** Arma {valor, num, den} de un porcentaje. */
+function kpi_pct(float $num, float $den): array
+{
+    return ['valor' => $den > 0 ? $num / $den * 100 : null, 'num' => $num * 100, 'den' => $den];
+}
+
+/**
+ * FDR y OTD de UN cliente por mes (últimos $n meses, con el actual) y de los últimos 90 días.
+ * Entra por TransClientes.IngBrutosOrigen, que tiene índice (en los remitos es igual a idClienteOrigen).
+ */
+function kpi_servicio_cliente(mysqli $db, int $id, int $n = 4): array
+{
+    $periodos = kpi_periodos('mes', $n);
+    $desde = min(reset($periodos)['desde'], date('Y-m-d', strtotime('-90 day')));
+    $desdeEnvio = date('Y-m-d', strtotime($desde . ' -60 day')); // un envío se puede visitar días después del remito
+    $st = $db->prepare("SELECT DATE_FORMAT(s.Fecha, '%Y-%m') AS p,
+                               SUM(s.Estado = 'No se pudo entregar') AS f, COUNT(*) AS v,
+                               SUM(s.Estado = 'Entregado al Cliente') AS ent,
+                               SUM(s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01') AS conP,
+                               SUM(s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01' AND s.Fecha <= t.FechaPrometida) AS ok,
+                               SUM(s.Fecha >= CURDATE() - INTERVAL 90 DAY AND s.Estado = 'No se pudo entregar') AS f90,
+                               SUM(s.Fecha >= CURDATE() - INTERVAL 90 DAY) AS v90,
+                               SUM(s.Fecha >= CURDATE() - INTERVAL 90 DAY AND s.Estado = 'Entregado al Cliente') AS ent90,
+                               SUM(s.Fecha >= CURDATE() - INTERVAL 90 DAY AND s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01') AS conP90,
+                               SUM(s.Fecha >= CURDATE() - INTERVAL 90 DAY AND s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01' AND s.Fecha <= t.FechaPrometida) AS ok90
+                        FROM TransClientes t
+                        JOIN Seguimiento s ON s.CodigoSeguimiento = t.CodigoSeguimiento AND s.Eliminado = 0
+                                          AND s.Estado IN ('No se pudo entregar', 'Entregado al Cliente') AND s.Fecha >= ?
+                        WHERE t.IngBrutosOrigen = ? AND t.Eliminado = 0 AND t.TipoDeComprobante = 'Remito' AND t.Fecha >= ?
+                        GROUP BY p");
+    $st->bind_param('sis', $desde, $id, $desdeEnvio);
+    $st->execute();
+    $filas = array_column($st->get_result()->fetch_all(MYSQLI_ASSOC), null, 'p');
+    $st->close();
+
+    $meses = [];
+    $t = ['f90' => 0, 'v90' => 0, 'ent90' => 0, 'conP90' => 0, 'ok90' => 0];
+    foreach ($filas as $r) foreach ($t as $k => $_) $t[$k] += (float) $r[$k];
+    foreach ($periodos as $clave => $per) {
+        $r = $filas[$clave] ?? null;
+        $meses[$clave] = ['etiqueta' => $per['etiqueta'], 'enCurso' => $clave === date('Y-m'),
+                          'FDR' => kpi_pct((float) ($r['f'] ?? 0), (float) ($r['v'] ?? 0)),
+                          'OTD' => kpi_pct((float) ($r['ok'] ?? 0), (float) ($r['conP'] ?? 0))];
+    }
+    return ['meses' => $meses, 'ultimos90' => kpi_servicio_90($t)];
+}
+
+/** FDR, OTD y cobertura de fecha prometida de una ventana de 90 días. */
+function kpi_servicio_90(array $t): array
+{
+    return ['FDR' => kpi_pct((float) $t['f90'], (float) $t['v90']),
+            'OTD' => kpi_pct((float) $t['ok90'], (float) $t['conP90']),
+            'visitas' => (int) $t['v90'],
+            'coberturaOTD' => $t['ent90'] > 0 ? round($t['conP90'] / $t['ent90'] * 100) : null];
+}
+
+/**
+ * FDR y OTD de los últimos 90 días de TODOS los clientes, por idClienteOrigen (para la salud del CRM, que calcula
+ * todos los clientes juntos). Recorre Seguimiento por fecha (tarda unos segundos): se guarda 15 minutos.
+ * @return array<int,array> por idCliente, como kpi_servicio_90()
+ */
+function kpi_servicio_clientes(mysqli $db): array
+{
+    $base = (string) ($db->query("SELECT DATABASE() AS d")->fetch_assoc()['d'] ?? '');
+    $cache = sys_get_temp_dir() . '/kpi_clientes_' . md5($base . '|' . date('Y-m-d')) . '.json';
+    if (is_file($cache) && time() - filemtime($cache) < 900) {
+        $r = json_decode((string) file_get_contents($cache), true);
+        if (is_array($r)) return $r;
+    }
+    $res = $db->query("SELECT t.idClienteOrigen AS id,
+                              SUM(s.Estado = 'No se pudo entregar') AS f90, COUNT(*) AS v90,
+                              SUM(s.Estado = 'Entregado al Cliente') AS ent90,
+                              SUM(s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01') AS conP90,
+                              SUM(s.Estado = 'Entregado al Cliente' AND t.FechaPrometida > '2000-01-01' AND s.Fecha <= t.FechaPrometida) AS ok90
+                       FROM Seguimiento s
+                       JOIN TransClientes t ON t.CodigoSeguimiento = s.CodigoSeguimiento AND t.Eliminado = 0 AND t.TipoDeComprobante = 'Remito'
+                       WHERE s.Eliminado = 0 AND s.Fecha >= CURDATE() - INTERVAL 90 DAY
+                         AND s.Estado IN ('No se pudo entregar', 'Entregado al Cliente') AND t.idClienteOrigen > 0
+                       GROUP BY t.idClienteOrigen");
+    $out = [];
+    while ($r = $res->fetch_assoc()) $out[(int) $r['id']] = kpi_servicio_90($r);
+    @file_put_contents($cache, json_encode($out));
+    return $out;
+}
+
 /** verde | amarillo | rojo | null (sin límites o sin valor) */
 function kpi_semaforo(array $k, ?float $valor): ?string
 {
