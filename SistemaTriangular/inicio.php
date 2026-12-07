@@ -279,7 +279,7 @@
                 </ul>
 
                 <!-- Version del sistema: mismo numero que Menu/head.html, subir los dos en cada push a develop/main -->
-                <div class="caddy-brand-version">Caddy TMS · v.26.12.10</div>
+                <div class="caddy-brand-version">Caddy TMS · v.26.12.11</div>
             </div>
         </div>
         <!-- end caddy-login-brand-col -->
