@@ -103,10 +103,10 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
     <div class="d-flex align-items-center gap-lg-2 gap-1">
       <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
            tema (claro/oscuro); la versión queda chiquita al lado. -->
-      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.14">
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.15">
         <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
         <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
-        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.14</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.15</span>
       </a>
       <style>
         .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
@@ -322,6 +322,14 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
         // Se le pasa el modo claro/oscuro que se está viendo (el CRM está en otro dominio y no lo puede leer).
         window.name = "caddy_tms";
         window.caddyIrA = function (nombre, url, navegar) {
+          // Ir a un lugar puntual (ej. un cliente): window.open(url, nombre) lleva la pestaña con ese nombre a la URL
+          // (o la abre). Asignar w.location desde acá a una pestaña de otro dominio algunos navegadores lo ignoran
+          // sin avisar, y quedaba en el tablero del CRM.
+          if (navegar) {
+            var wn = window.open(url, nombre);
+            if (wn) wn.focus(); else location.href = url;
+            return;
+          }
           var w = window.open("", nombre);
           if (!w) { window.open(url, "_blank"); return; } // bloqueador de ventanas: abre normal
           var nueva = false;

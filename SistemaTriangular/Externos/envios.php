@@ -165,6 +165,33 @@
         <?php include "../Menu/topnav.html"; ?>
         <div class="content-page">
             <div class="content">
+                <!-- Liquidaciones: facturas de los repartidores externos (Procesos/php/liquidaciones.php) -->
+                <div class="modal fade" id="liquidaciones_modal" tabindex="-1" aria-labelledby="liquidaciones_titulo" aria-hidden="true">
+                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h4 class="modal-title" id="liquidaciones_titulo"><i class="mdi mdi-cash-multiple"></i> Liquidaciones de externos</h4>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-2 align-items-end mb-2">
+                                    <div class="col-sm-3"><label class="form-label mb-1 small">Factura desde</label><input id="liq_desde" type="date" class="form-control form-control-sm"></div>
+                                    <div class="col-sm-3"><label class="form-label mb-1 small">Hasta</label><input id="liq_hasta" type="date" class="form-control form-control-sm"></div>
+                                    <div class="col-sm-2"><button id="liq_buscar" type="button" class="btn btn-sm btn-success w-100"><i class="mdi mdi-magnify"></i> Buscar</button></div>
+                                    <div class="col-sm-4 text-end small" id="liq_total"></div>
+                                </div>
+                                <p class="text-muted small mb-2">Una fila por factura que presentó el repartidor, con las órdenes y servicios que liquida. Para cargar una factura nueva: lupa del repartidor → marcar las órdenes controladas.</p>
+                                <div class="table-responsive">
+                                    <table id="liquidaciones_tabla" class="table table-striped table-sm w-100" style="font-size:12px;white-space:nowrap">
+                                        <thead><tr><th>Fecha</th><th>Repartidor</th><th>Comprobante</th><th>Órdenes</th><th class="text-end">Servicios</th><th class="text-end">Pagado</th><th class="text-end">Cobranza</th><th class="text-end">Total</th><th>Estado</th></tr></thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="modal fade" id="desempeno_modal" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel" aria-hidden="true">
                     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                         <div class="modal-content">
@@ -722,7 +749,7 @@
                                         <h4 class="header-title my-0">Listado de Repartidores Externos</h4>
                                         <div class="d-flex flex-wrap gap-2">
                                             <a href="Procesos/php/postulantes_excel.php" target="_blank" rel="noopener" class="btn btn-light btn-sm" title="Los que se postularon en Trabajá con nosotros de la web"><i class="mdi mdi-file-excel-outline me-1"></i>Postulantes web</a>
-                                            <a id="button_liquidaciones" href="#" data-bs-toggle="modal" data-bs-target="#add-new-modal" class="btn btn-light btn-sm"><i class="mdi mdi-cash-multiple me-1"></i>Liquidaciones</a>
+                                            <a id="button_liquidaciones" href="#" data-bs-toggle="modal" data-bs-target="#liquidaciones_modal" class="btn btn-light btn-sm"><i class="mdi mdi-cash-multiple me-1"></i>Liquidaciones</a>
                                             <a id="button_agregar_externo" href="#" data-bs-toggle="modal" data-bs-target="#add-new-modal" class="btn btn-primary btn-sm"><i class="mdi mdi-plus me-1"></i>Agregar Repartidor</a>
                                         </div>
                                     </div>
