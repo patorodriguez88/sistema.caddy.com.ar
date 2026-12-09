@@ -168,6 +168,29 @@ function kpi_calcular(mysqli $db, string $tipo, array $periodos): array
     }
     uasort($externos, fn($a, $b) => $b['servicios'] <=> $a['servicios']);
 
+    // OTD por ruta (decisión del 7/12: OTD por ruta y por cliente; OTIF es el de la empresa). Recorrido de la entrega.
+    $pS3 = kpi_expr_periodo($tipo, 's.Fecha');
+    $st = $db->prepare("SELECT $pS3 AS p, s.Recorrido, COUNT(*) AS n, SUM(s.Fecha <= t.FechaPrometida) AS ok
+                        FROM Seguimiento s JOIN TransClientes t ON t.CodigoSeguimiento = s.CodigoSeguimiento AND t.Eliminado = 0
+                        WHERE s.Eliminado = 0 AND s.Estado = 'Entregado al Cliente' AND s.Fecha BETWEEN ? AND ?
+                          AND t.FechaPrometida > '2000-01-01' AND s.Recorrido > 0 GROUP BY p, s.Recorrido");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    $rutas = [];
+    foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $k = (string) $r['Recorrido'];
+        $rutas[$k]['valores']['OTD'][(string) $r['p']] = ['valor' => $r['n'] > 0 ? $r['ok'] / $r['n'] * 100 : null, 'num' => (float) $r['ok'] * 100, 'den' => (float) $r['n']];
+        $rutas[$k]['entregas'] = ($rutas[$k]['entregas'] ?? 0) + (int) $r['n'];
+    }
+    $st->close();
+    $rutas = array_filter($rutas, fn($x) => $x['entregas'] >= 20);
+    if ($rutas) {
+        $res = $db->query("SELECT Numero, Nombre FROM Recorridos WHERE Numero IN (" . implode(',', array_map('intval', array_keys($rutas))) . ")");
+        while ($r = $res->fetch_assoc()) if (isset($rutas[(string) $r['Numero']])) $rutas[(string) $r['Numero']]['nombre'] = $r['Nombre'];
+    }
+    foreach ($rutas as $k => $x) $rutas[$k] += ['nombre' => 'Recorrido ' . $k, 'numero' => (int) $k];
+    uasort($rutas, fn($a, $b) => $b['entregas'] <=> $a['entregas']);
+
     // FDR por repartidor: visitas de las órdenes (Seguimiento.Usuario = el repartidor titular de la visita).
     // Solo los que tuvieron al menos 20 visitas en todo el rango (los demás son cargas sueltas de oficina).
     $st = $db->prepare("SELECT $pS AS p, Usuario, SUM(Estado = 'No se pudo entregar') AS f, COUNT(*) AS v
@@ -191,7 +214,7 @@ function kpi_calcular(mysqli $db, string $tipo, array $periodos): array
     foreach ($rep as $u => $x) $rep[$u]['nombre'] = ($x['nombre'] ?? '') !== '' ? $x['nombre'] : $u;
     uasort($rep, fn($a, $b) => $b['visitas'] <=> $a['visitas']);
 
-    return ['empresa' => $e, 'externos' => $externos, 'repartidores' => array_values($rep)];
+    return ['empresa' => $e, 'externos' => $externos, 'repartidores' => array_values($rep), 'rutas' => array_values($rutas)];
 }
 
 /** Filas del catálogo de unas siglas, por sigla (para mostrar el semáforo fuera de Indicadores). Sin la tabla: vacío. */
@@ -342,6 +365,26 @@ function kpi_externo_rango(mysqli $db, int $idUsuario, string $desde, string $ha
     }
     return ['externo' => kpi_valores_externo($uno), 'todos' => kpi_valores_externo($tot),
             'servicios' => (int) $uno['serv'], 'transportistas' => count($filas)];
+}
+
+/**
+ * Lo de HOY para el Panel de Control (decisión del 7/12: en el Panel va el FDR del día y la salida a tiempo).
+ * FDR = visitas no concretadas / visitas de hoy. Salida a tiempo = órdenes de hoy que salieron hasta las 15:30
+ * / órdenes de hoy que ya salieron; aparte, cuántas todavía no salieron (y si ya pasó el horario).
+ */
+function kpi_hoy(mysqli $db): array
+{
+    $r = $db->query("SELECT SUM(Estado = 'No se pudo entregar') AS f, COUNT(*) AS v FROM Seguimiento
+                     WHERE Eliminado = 0 AND Fecha = CURDATE() AND Estado IN ('No se pudo entregar', 'Entregado al Cliente')")->fetch_assoc();
+    $l = $db->query("SELECT SUM(HoraSalidaReal IS NOT NULL) AS salieron, SUM(HoraSalidaReal IS NOT NULL AND TIME(HoraSalidaReal) <= '15:30:00') AS ok,
+                            SUM(HoraSalidaReal IS NULL) AS sinSalir
+                     FROM Logistica WHERE Eliminado = 0 AND Fecha = CURDATE()")->fetch_assoc();
+    return [
+        'FDR' => kpi_pct((float) $r['f'], (float) $r['v']),
+        'PPC' => kpi_pct((float) $l['ok'], (float) $l['salieron']),
+        'sinSalir' => (int) $l['sinSalir'],
+        'pasoHorario' => date('H:i') > '15:30',
+    ];
 }
 
 /** verde | amarillo | rojo | null (sin límites o sin valor) */

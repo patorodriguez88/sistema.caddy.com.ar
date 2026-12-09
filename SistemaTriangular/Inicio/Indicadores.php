@@ -56,6 +56,12 @@
                     </div></div>
 
                     <div class="card"><div class="card-body">
+                        <h5 class="mb-1"><i class="mdi mdi-routes"></i> Entregas a tiempo por ruta <span class="kpi-sigla-chica">OTD</span></h5>
+                        <p class="text-muted mb-3">Entregas hasta la fecha prometida sobre entregas con fecha prometida, por recorrido. Hoy solo los envíos Flex traen fecha prometida, por eso casi todas las rutas de la lista son Flex: el resto se suma en la Etapa 2. Recorridos con al menos 20 entregas medibles en el rango.</p>
+                        <div class="table-responsive" id="kpi_rutas"></div>
+                    </div></div>
+
+                    <div class="card"><div class="card-body">
                         <h5 class="mb-1"><i class="mdi mdi-account-alert-outline"></i> Entregas fallidas por repartidor <span class="kpi-sigla-chica">FDR</span></h5>
                         <p class="text-muted mb-3">Visitas no concretadas sobre visitas de cada repartidor (propios y externos), en sus órdenes. Solo los que tuvieron al menos 20 visitas en el rango. Pasá el mouse por un valor para ver la base.</p>
                         <div class="table-responsive" id="kpi_repartidores"></div>

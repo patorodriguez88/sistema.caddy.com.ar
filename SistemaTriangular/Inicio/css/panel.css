@@ -490,3 +490,4 @@
 .cp-kpi-verde { background: rgba(10, 207, 151, .16); color: #08a77a; }
 .cp-kpi-amarillo { background: rgba(255, 188, 0, .18); color: #b98300; }
 .cp-kpi-rojo { background: rgba(250, 92, 124, .16); color: #d93b5c; }
+.cp-kpi-link { flex: 0 1 230px; color: #727cf5; }
