@@ -45,19 +45,41 @@
     var hoy = r.hoy;
     var cols = r.periodos.map(function (p) { return { p: p, enCurso: hoy >= p.desde && hoy <= p.hasta }; });
 
-    // Empresa: activos del TMS, agrupados
-    var activos = r.catalogo.filter(function (k) { return k.Estado === "activo"; });
+    // Empresa: activos del TMS, agrupados. Decisión del 7/12: el cumplimiento mensual de la empresa es OTIF (todavía
+    // sin dato, Etapa 2); OTD se mira por ruta (abajo) y por cliente (su ficha), no como indicador de la empresa.
+    var SOLO_DETALLE = ["OTD"], EN_TABLA = ["OTIF"];
+    var activos = r.catalogo.filter(function (k) {
+      return (k.Estado === "activo" && SOLO_DETALLE.indexOf(k.Sigla) < 0) || EN_TABLA.indexOf(k.Sigla) >= 0;
+    });
     var html = '<table class="kpi-tabla"><thead><tr><th class="izq">Indicador</th><th class="izq">Objetivo</th>' +
       cols.map(function (c) { return '<th class="' + (c.enCurso ? "kpi-encurso" : "") + '">' + esc(c.p.etiqueta) + "</th>"; }).join("") + "</tr></thead><tbody>";
     var grupo = "";
     activos.forEach(function (k) {
       if (k.Grupo !== grupo) { grupo = k.Grupo; html += '<tr class="grupo"><td colspan="' + (cols.length + 2) + '">' + esc(grupo) + "</td></tr>"; }
       var vals = (r.empresa || {})[k.Sigla] || {};
+      var valores = k.Estado === "pendiente"
+        ? '<td colspan="' + cols.length + '" class="text-muted fst-italic" style="text-align:center">Se calcula desde la Etapa 2: ' + esc((k.Nota || "falta registrar el dato").replace(/^Etapa 2:\s*/i, "")) + "</td>"
+        : cols.map(function (c) { return celda(k, vals[c.p.clave], c.enCurso); }).join("");
       html += '<tr><td class="izq">' + sigla(k) + '<span class="kpi-nombre">' + esc(k.Nombre) + "</span></td>" +
         '<td class="izq">' + (r.puedeEditar ? '<a href="#" class="kpi-editar" data-sigla="' + esc(k.Sigla) + '">' + esc(k.Objetivo || "definir") + "</a>" : esc(k.Objetivo || "—")) + "</td>" +
-        cols.map(function (c) { return celda(k, vals[c.p.clave], c.enCurso); }).join("") + "</tr>";
+        valores + "</tr>";
     });
     $("#kpi_empresa").html(html + "</tbody></table>");
+
+    // OTD por ruta (recorrido de la entrega), todos los períodos
+    var otd = r.catalogo.find(function (k) { return k.Sigla === "OTD"; });
+    var rutas = r.rutas || [];
+    if (!otd || !rutas.length) {
+      $("#kpi_rutas").html('<div class="text-muted">Sin entregas con fecha prometida en el rango.</div>');
+    } else {
+      var ho = '<table class="kpi-tabla"><thead><tr><th class="izq">Recorrido</th><th>Entregas</th>' +
+        cols.map(function (c) { return '<th class="' + (c.enCurso ? "kpi-encurso" : "") + '">' + esc(c.p.etiqueta) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      rutas.forEach(function (x) {
+        ho += '<tr><td class="izq">' + esc(x.nombre) + ' <small class="text-muted">' + x.numero + "</small></td><td>" + x.entregas.toLocaleString("es-AR") + "</td>" +
+          cols.map(function (c) { return celda(otd, (x.valores.OTD || {})[c.p.clave], c.enCurso); }).join("") + "</tr>";
+      });
+      $("#kpi_rutas").html(ho + "</tbody></table>");
+    }
 
     // FDR por repartidor, todos los períodos
     var fdr = r.catalogo.find(function (k) { return k.Sigla === "FDR"; });
@@ -94,7 +116,7 @@
     }
 
     // Próximamente
-    $("#kpi_pendientes").html(r.catalogo.filter(function (k) { return k.Estado === "pendiente"; }).map(function (k) {
+    $("#kpi_pendientes").html(r.catalogo.filter(function (k) { return k.Estado === "pendiente" && EN_TABLA.indexOf(k.Sigla) < 0; }).map(function (k) {
       return '<span class="kpi-pend">' + sigla(k) + "<span>" + esc(k.Nombre) + '</span><small class="text-muted">· ' + esc(k.Sistema) + "</small></span>";
     }).join(""));
 
