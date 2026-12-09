@@ -206,6 +206,7 @@ datatable.buttons().container().appendTo("#externos_botones");
 //DESEMPEÑO
 function desempeno(a, b) {
   $("#desempeno_modal").modal("show");
+  $("#kpi_externo").hide().empty();
   $("#desempeno_header").html("Listado de Ordenes de " + a);
   $("#id_desempeno").val(b);
   $("#name_desempeno").val(a);
@@ -621,6 +622,7 @@ $("#desempeno_button").click(function () {
     Swal.fire({ icon: "warning", title: "Elegí las dos fechas." });
     return;
   }
+  cargarKpiExterno(id, Desde, Hasta);
 
   var datatable = $("#desempeno_tabla").DataTable({
     paging: true,
@@ -1845,4 +1847,37 @@ function cargarProveedoresExterno() {
     },
     "json"
   );
+}
+
+// Indicadores del transportista en el rango elegido: SC, IR, CPS y CPO (mismas fórmulas y semáforo que
+// Home → Indicadores), comparados con el total de los externos. Cuentan los servicios ya informados.
+function cargarKpiExterno(id, desde, hasta) {
+  var $k = $("#kpi_externo").hide().empty();
+  var esc = function (t) { return $("<div>").text(t == null ? "" : String(t)).html(); };
+  var colores = { verde: ["rgba(10,207,151,.16)", "#08a77a"], amarillo: ["rgba(255,188,0,.18)", "#b98300"], rojo: ["rgba(250,92,124,.16)", "#d93b5c"] };
+  var fmt = function (s, v) {
+    if (v === null || v === undefined) return "—";
+    return s === "CPS" || s === "CPO" ? "$ " + Math.round(v).toLocaleString("es-AR") : v.toLocaleString("es-AR", { maximumFractionDigits: 1 }) + "%";
+  };
+  var base = { SC: "servicios con resultado", IR: "servicios", CPS: "servicios", CPO: "envíos" };
+  var nombres = { SC: "Cumplimiento", IR: "Incidencias", CPS: "Costo por servicio", CPO: "Costo por envío" };
+  $.post("Procesos/php/kpi_externo.php", { id: id, Desde: desde, Hasta: hasta }, null, "json").done(function (r) {
+    if (!r || !r.ok || !r.servicios) return;
+    var cat = r.catalogo || {};
+    var html = '<div class="row g-2">';
+    ["SC", "IR", "CPS", "CPO"].forEach(function (s) {
+      var d = r.externo[s], t = r.todos[s], k = cat[s] || {};
+      var c = colores[d.color] || ["var(--ct-tertiary-bg, #f6f7fb)", "inherit"];
+      var n = s === "SC" || s === "IR" ? Math.round(d.num / 100) + " de " + Math.round(d.den) : Math.round(d.den);
+      var ayuda = (k.Formula || "") + (k.Objetivo ? " · Objetivo: " + k.Objetivo : "");
+      html += '<div class="col-6 col-md-3"><div class="border rounded p-2 h-100" title="' + esc(ayuda) + '">' +
+        '<div class="small text-muted"><b style="color:#727cf5">' + s + "</b> " + nombres[s] + (k.Objetivo ? " · obj. " + esc(k.Objetivo) : "") + "</div>" +
+        '<div><span style="display:inline-block;padding:1px 8px;border-radius:6px;font-weight:700;font-size:1.05rem;background:' + c[0] + ";color:" + c[1] + '">' + fmt(s, d.valor) + "</span></div>" +
+        '<div class="small text-muted">' + esc(n) + " " + base[s] + " · externos: " + fmt(s, t.valor) + "</div>" +
+        "</div></div>";
+    });
+    html += '</div><div class="small text-muted mt-1">Sobre ' + r.servicios + " servicios ya informados de las órdenes del rango. " +
+      "“Externos” = todos los transportistas externos juntos (" + r.transportistas + ") en el mismo rango, para comparar.</div>";
+    $k.html(html).show();
+  });
 }

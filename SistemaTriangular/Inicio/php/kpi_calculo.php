@@ -150,12 +150,7 @@ function kpi_calcular(mysqli $db, string $tipo, array $periodos): array
     }
     $valoresExt = function (array $porPeriodo): array {
         $v = [];
-        foreach ($porPeriodo as $p => $x) {
-            $v['SC'][$p] = ['valor' => $x['con_res'] > 0 ? $x['ok'] / $x['con_res'] * 100 : null, 'num' => $x['ok'], 'den' => $x['con_res']];
-            $v['IR'][$p] = ['valor' => $x['serv'] > 0 ? $x['inc'] / $x['serv'] * 100 : null, 'num' => $x['inc'], 'den' => $x['serv']];
-            $v['CPS'][$p] = ['valor' => $x['serv'] > 0 ? $x['costo'] / $x['serv'] : null, 'num' => $x['costo'], 'den' => $x['serv']];
-            $v['CPO'][$p] = ['valor' => $x['envios'] > 0 ? $x['costo'] / $x['envios'] : null, 'num' => $x['costo'], 'den' => $x['envios']];
-        }
+        foreach ($porPeriodo as $p => $x) foreach (kpi_valores_externo($x) as $sigla => $d) $v[$sigla][$p] = $d;
         return $v;
     };
     foreach ($valoresExt($tot) as $sigla => $porP) $e[$sigla] = $porP;
@@ -275,6 +270,54 @@ function kpi_servicio_clientes(mysqli $db): array
     while ($r = $res->fetch_assoc()) $out[(int) $r['id']] = kpi_servicio_90($r);
     @file_put_contents($cache, json_encode($out));
     return $out;
+}
+
+// ── Transportistas externos en un rango de fechas (Externos → Envíos, al liquidar) ───────────────────────────
+// Mismas fórmulas que Indicadores (SC, IR, CPS, CPO), sobre los servicios ya informados (Externos_rendicion) de las
+// órdenes del rango: los de un transportista y, para comparar, los de todos los externos juntos.
+
+/** Valores SC, IR, CPS, CPO de unos totales {serv, envios, costo, ok, inc, con_res}. */
+function kpi_valores_externo(array $x): array
+{
+    return [
+        'SC' => ['valor' => $x['con_res'] > 0 ? $x['ok'] / $x['con_res'] * 100 : null, 'num' => $x['ok'] * 100, 'den' => $x['con_res']],
+        'IR' => ['valor' => $x['serv'] > 0 ? $x['inc'] / $x['serv'] * 100 : null, 'num' => $x['inc'] * 100, 'den' => $x['serv']],
+        'CPS' => ['valor' => $x['serv'] > 0 ? $x['costo'] / $x['serv'] : null, 'num' => $x['costo'], 'den' => $x['serv']],
+        'CPO' => ['valor' => $x['envios'] > 0 ? $x['costo'] / $x['envios'] : null, 'num' => $x['costo'], 'den' => $x['envios']],
+    ];
+}
+
+/** @return array{externo: array, todos: array, servicios: int, transportistas: int} */
+function kpi_externo_rango(mysqli $db, int $idUsuario, string $desde, string $hasta): array
+{
+    $st = $db->prepare("SELECT x.IdEmpleado, COUNT(*) AS serv, COUNT(DISTINCT x.CodigoSeguimiento) AS envios,
+                               SUM(x.PrecioPagado) AS costo, SUM(x.ok) AS ok, SUM(x.inc) AS inc, SUM(x.ok OR x.inc) AS con_res
+                        FROM (SELECT er.id, er.IdEmpleado, er.CodigoSeguimiento, er.PrecioPagado,
+                                     MAX(s.Estado = 'Entregado al Cliente') AS ok,
+                                     MAX(s.Estado IN ('No se pudo entregar', 'Devuelto al Cliente')) AS inc
+                              FROM Externos_rendicion er
+                              JOIN Logistica l ON l.NumerodeOrden = er.idRendicion AND l.Eliminado = 0
+                              LEFT JOIN Seguimiento s ON s.CodigoSeguimiento = er.CodigoSeguimiento AND s.NumerodeOrden = er.idRendicion
+                                                     AND s.Eliminado = 0 AND s.Estado IN ('Entregado al Cliente', 'No se pudo entregar', 'Devuelto al Cliente')
+                              WHERE l.Fecha BETWEEN ? AND ?
+                              GROUP BY er.id) x
+                        GROUP BY x.IdEmpleado");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    $filas = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+
+    $cero = ['serv' => 0, 'envios' => 0, 'costo' => 0, 'ok' => 0, 'inc' => 0, 'con_res' => 0];
+    $uno = $cero;
+    $tot = $cero;
+    foreach ($filas as $r) {
+        foreach ($cero as $k => $_) {
+            $tot[$k] += (float) $r[$k];
+            if ((int) $r['IdEmpleado'] === $idUsuario) $uno[$k] = (float) $r[$k];
+        }
+    }
+    return ['externo' => kpi_valores_externo($uno), 'todos' => kpi_valores_externo($tot),
+            'servicios' => (int) $uno['serv'], 'transportistas' => count($filas)];
 }
 
 /** verde | amarillo | rojo | null (sin límites o sin valor) */
