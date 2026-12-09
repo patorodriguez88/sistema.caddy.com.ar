@@ -59,6 +59,21 @@
     });
     $("#kpi_empresa").html(html + "</tbody></table>");
 
+    // FDR por repartidor, todos los períodos
+    var fdr = r.catalogo.find(function (k) { return k.Sigla === "FDR"; });
+    var reps = r.repartidores || [];
+    if (!fdr || !reps.length) {
+      $("#kpi_repartidores").html('<div class="text-muted">Sin visitas de repartidores en el rango.</div>');
+    } else {
+      var hr = '<table class="kpi-tabla"><thead><tr><th class="izq">Repartidor</th><th>Visitas</th>' +
+        cols.map(function (c) { return '<th class="' + (c.enCurso ? "kpi-encurso" : "") + '">' + esc(c.p.etiqueta) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      reps.forEach(function (x) {
+        hr += '<tr><td class="izq">' + esc(x.nombre) + "</td><td>" + x.visitas.toLocaleString("es-AR") + "</td>" +
+          cols.map(function (c) { return celda(fdr, (x.valores.FDR || {})[c.p.clave], c.enCurso); }).join("") + "</tr>";
+      });
+      $("#kpi_repartidores").html(hr + "</tbody></table>");
+    }
+
     // Externos: último período cerrado
     var cerrados = cols.filter(function (c) { return !c.enCurso; });
     var pc = cerrados.length ? cerrados[cerrados.length - 1].p : r.periodos[r.periodos.length - 1];

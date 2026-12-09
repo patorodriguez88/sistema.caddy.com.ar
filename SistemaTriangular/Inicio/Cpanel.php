@@ -61,6 +61,11 @@
                         </div>
                     </div>
 
+                    <!-- Indicadores clave del mes, con semáforo (js/kpi_tira.js → php/kpi_api.php). Solo quien ve Home → Indicadores. -->
+                    <?php if (function_exists('tieneMenuPermiso') && tieneMenuPermiso('Home', 'Indicadores')): ?>
+                    <a class="cp-kpi d-none" id="cp-kpi" href="/SistemaTriangular/Inicio/Indicadores.php" title="Ver todos los indicadores"></a>
+                    <?php endif; ?>
+
                     <!-- Preventa pendiente -->
                     <div class="cp-banner d-none" id="cp-preventa">
                         <div class="cp-banner-icon"><i class="mdi mdi-inbox-arrow-down"></i></div>
@@ -284,6 +289,7 @@
     <script src="../Menu/js/funciones.js"></script>
     <script src="../Funciones/js/alertas.js"></script>
     <script src="js/cpanel.js?v=<?= filemtime(__DIR__ . '/js/cpanel.js') ?>"></script>
+    <script src="js/kpi_tira.js?v=<?= @filemtime(__DIR__ . '/js/kpi_tira.js') ?: time() ?>"></script>
 </body>
 
 </html>

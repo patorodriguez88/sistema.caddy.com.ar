@@ -16,6 +16,7 @@
 //  - SC, IR, CPS, CPO = servicios de transportistas externos (Externos_rendicion de sus órdenes):
 //           SC = entregados / con resultado; IR = no entregados o devueltos / servicios; CPS = pagado / servicios;
 //           CPO = pagado / envíos distintos.
+//  - FDR por repartidor = el mismo FDR, de las visitas de las órdenes, por Seguimiento.Usuario (titular de la visita).
 
 /** Períodos hacia atrás desde hoy. @return array<string,array{clave:string,etiqueta:string,desde:string,hasta:string}> */
 function kpi_periodos(string $tipo, int $n): array
@@ -167,7 +168,30 @@ function kpi_calcular(mysqli $db, string $tipo, array $periodos): array
     }
     uasort($externos, fn($a, $b) => $b['servicios'] <=> $a['servicios']);
 
-    return ['empresa' => $e, 'externos' => $externos];
+    // FDR por repartidor: visitas de las órdenes (Seguimiento.Usuario = el repartidor titular de la visita).
+    // Solo los que tuvieron al menos 20 visitas en todo el rango (los demás son cargas sueltas de oficina).
+    $st = $db->prepare("SELECT $pS AS p, Usuario, SUM(Estado = 'No se pudo entregar') AS f, COUNT(*) AS v
+                        FROM Seguimiento WHERE Eliminado = 0 AND Fecha BETWEEN ? AND ? AND NumerodeOrden > 0
+                          AND Estado IN ('No se pudo entregar', 'Entregado al Cliente') GROUP BY p, Usuario");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    $rep = [];
+    foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $u = (string) $r['Usuario'];
+        $rep[$u]['valores']['FDR'][(string) $r['p']] = ['valor' => $r['v'] > 0 ? $r['f'] / $r['v'] * 100 : null, 'num' => (float) $r['f'] * 100, 'den' => (float) $r['v']];
+        $rep[$u]['visitas'] = ($rep[$u]['visitas'] ?? 0) + (int) $r['v'];
+    }
+    $st->close();
+    $rep = array_filter($rep, fn($x) => $x['visitas'] >= 20);
+    if ($rep) {
+        $in = implode(',', array_map(fn($u) => "'" . $db->real_escape_string((string) $u) . "'", array_keys($rep)));
+        $res = $db->query("SELECT Usuario, TRIM(CONCAT(IFNULL(Nombre, ''), ' ', IFNULL(Apellido, ''))) AS n FROM usuarios WHERE Usuario IN ($in)");
+        while ($r = $res->fetch_assoc()) if (isset($rep[$r['Usuario']])) $rep[$r['Usuario']]['nombre'] = $r['n'];
+    }
+    foreach ($rep as $u => $x) $rep[$u]['nombre'] = ($x['nombre'] ?? '') !== '' ? $x['nombre'] : $u;
+    uasort($rep, fn($a, $b) => $b['visitas'] <=> $a['visitas']);
+
+    return ['empresa' => $e, 'externos' => $externos, 'repartidores' => array_values($rep)];
 }
 
 /** Filas del catálogo de unas siglas, por sigla (para mostrar el semáforo fuera de Indicadores). Sin la tabla: vacío. */
