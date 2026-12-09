@@ -1881,3 +1881,41 @@ function cargarKpiExterno(id, desde, hasta) {
     $k.html(html).show();
   });
 }
+
+// Liquidaciones: facturas de los repartidores externos, por fecha de la factura (Procesos/php/liquidaciones.php).
+$("#liquidaciones_modal").on("shown.bs.modal", function () {
+  const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const hoy = new Date();
+  if (!$("#liq_desde").val()) $("#liq_desde").val(iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)));
+  if (!$("#liq_hasta").val()) $("#liq_hasta").val(iso(hoy));
+  if (!$.fn.DataTable.isDataTable("#liquidaciones_tabla")) cargarLiquidaciones();
+});
+$("#liq_buscar").on("click", cargarLiquidaciones);
+
+function cargarLiquidaciones() {
+  const pesos = (n) => "$ " + Number(n || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = (t) => $("<div>").text(t == null ? "" : String(t)).html();
+  if ($.fn.DataTable.isDataTable("#liquidaciones_tabla")) $("#liquidaciones_tabla").DataTable().clear().destroy();
+  $("#liquidaciones_tabla").DataTable({
+    autoWidth: false,
+    order: [[0, "desc"]],
+    pageLength: 25,
+    ajax: { url: "Procesos/php/liquidaciones.php", type: "post", data: { Desde: $("#liq_desde").val(), Hasta: $("#liq_hasta").val() } },
+    columns: [
+      { data: "Fecha", render: (d, t) => (t === "display" && d ? d.split("-").reverse().join("/") : d) },
+      { data: "Repartidor", render: (d) => esc(d) },
+      { data: "Numero", render: (d, t, r) => esc((r.Tipo || "") + " " + d) },
+      { data: "CantOrdenes", render: (d, t, r) => '<span title="' + esc(r.Ordenes) + '">' + d + " orden(es)</span>" },
+      { data: "Servicios", className: "text-end" },
+      { data: "Pagado", className: "text-end", render: (d, t) => (t === "display" ? pesos(d) : d) },
+      { data: "Cobranza", className: "text-end", render: (d, t) => (t === "display" ? pesos(d) : d) },
+      { data: null, className: "text-end", render: (d, t, r) => { const v = Number(r.Pagado) + Number(r.Cobranza); return t === "display" ? "<b>" + pesos(v) + "</b>" : v; } },
+      { data: "Rendido", render: (d, t, r) => (parseInt(d, 10) === 1 ? '<span class="badge bg-success" title="' + esc(r.UsuarioRendido || "") + '">Rendida</span>' : '<span class="badge bg-warning text-dark">Pendiente</span>') },
+    ],
+    drawCallback: function () {
+      const filas = this.api().rows().data().toArray();
+      const total = filas.reduce((a, r) => a + Number(r.Pagado) + Number(r.Cobranza), 0);
+      $("#liq_total").html(filas.length ? filas.length + " factura(s) · <b>" + pesos(total) + "</b>" : "");
+    },
+  });
+}
