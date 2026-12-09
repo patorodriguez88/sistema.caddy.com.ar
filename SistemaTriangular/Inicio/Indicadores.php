@@ -27,6 +27,7 @@
         th.kpi-encurso::after { content: " · en curso"; text-transform: none; letter-spacing: 0; }
         .kpi-pend { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1px dashed var(--ct-border-color); border-radius: 10px; margin: 0 8px 8px 0; font-size: .84rem; }
         .kpi-modo .btn { border-radius: 999px; }
+        .kpi-sigla-chica { font-size: .72rem; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: rgba(114, 124, 245, .12); color: #727cf5; vertical-align: middle; }
     </style>
 </head>
 <body>
@@ -52,6 +53,12 @@
                     <div class="card"><div class="card-body">
                         <p class="text-muted mb-3">Calculados con los datos del sistema. Pasá el mouse por cada sigla para ver qué mide, cómo se calcula y su objetivo. Verde, amarillo y rojo según los límites del catálogo<span id="kpi_editar_ayuda"></span>.</p>
                         <div class="table-responsive" id="kpi_empresa"><div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span> Calculando…</div></div>
+                    </div></div>
+
+                    <div class="card"><div class="card-body">
+                        <h5 class="mb-1"><i class="mdi mdi-account-alert-outline"></i> Entregas fallidas por repartidor <span class="kpi-sigla-chica">FDR</span></h5>
+                        <p class="text-muted mb-3">Visitas no concretadas sobre visitas de cada repartidor (propios y externos), en sus órdenes. Solo los que tuvieron al menos 20 visitas en el rango. Pasá el mouse por un valor para ver la base.</p>
+                        <div class="table-responsive" id="kpi_repartidores"></div>
                     </div></div>
 
                     <div class="card"><div class="card-body">

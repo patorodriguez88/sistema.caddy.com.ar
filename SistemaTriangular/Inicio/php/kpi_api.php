@@ -28,7 +28,7 @@ if ($accion === 'datos') {
                                 FROM kpi_catalogo ORDER BY Orden")->fetch_all(MYSQLI_ASSOC);
 
     $db = (string) ($mysqli->query("SELECT DATABASE() AS d")->fetch_assoc()['d'] ?? '');
-    $cache = sys_get_temp_dir() . '/kpi_' . md5($db . '|' . $tipo . '|' . date('Y-m-d')) . '.json';
+    $cache = sys_get_temp_dir() . '/kpi2_' . md5($db . '|' . $tipo . '|' . date('Y-m-d')) . '.json';
     $calc = null;
     if (empty($_POST['refrescar']) && is_file($cache) && time() - filemtime($cache) < 900) {
         $calc = json_decode((string) file_get_contents($cache), true);
@@ -49,6 +49,8 @@ if ($accion === 'datos') {
     };
     $calc['empresa'] = $pintar($calc['empresa']);
     foreach ($calc['externos'] as $id => $x) $calc['externos'][$id]['valores'] = $pintar($x['valores']);
+    $calc['repartidores'] = $calc['repartidores'] ?? [];
+    foreach ($calc['repartidores'] as $i => $x) $calc['repartidores'][$i]['valores'] = $pintar($x['valores']);
 
     kpi_out(['ok' => true, 'tipo' => $tipo, 'periodos' => array_values($periodos), 'hoy' => date('Y-m-d'),
              'catalogo' => $catalogo, 'puedeEditar' => $puedeEditar] + $calc);

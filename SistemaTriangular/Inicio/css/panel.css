@@ -479,3 +479,14 @@
   background: #d3e4ff;
 }
 .cp-op-obs { margin-top: .25rem; font-size: .72rem; font-style: italic; color: var(--cf-muted); }
+
+/* Tira de indicadores clave del mes (Home → Indicadores), con el semáforo del catálogo */
+.cp-kpi { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; text-decoration: none; color: inherit; }
+.cp-kpi:hover .cp-kpi-item { border-color: rgba(114, 124, 245, .45); }
+.cp-kpi-item { flex: 1 1 170px; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--ct-border-color, #e3e6ef); border-radius: 12px; background: var(--ct-secondary-bg, #fff); }
+.cp-kpi-sigla { font-weight: 800; font-size: .78rem; color: #727cf5; background: rgba(114, 124, 245, .12); border-radius: 6px; padding: 2px 7px; }
+.cp-kpi-txt { font-size: .74rem; color: var(--ct-secondary-color, #6c757d); line-height: 1.2; }
+.cp-kpi-val { margin-left: auto; font-weight: 800; font-size: 1.05rem; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.cp-kpi-verde { background: rgba(10, 207, 151, .16); color: #08a77a; }
+.cp-kpi-amarillo { background: rgba(255, 188, 0, .18); color: #b98300; }
+.cp-kpi-rojo { background: rgba(250, 92, 124, .16); color: #d93b5c; }
