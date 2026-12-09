@@ -103,10 +103,10 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
     <div class="d-flex align-items-center gap-lg-2 gap-1">
       <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
            tema (claro/oscuro); la versión queda chiquita al lado. -->
-      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.13">
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.14">
         <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
         <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
-        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.13</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.14</span>
       </a>
       <style>
         .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
@@ -335,6 +335,11 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
           e.preventDefault();
           var u = new URL(a.getAttribute("href"), location.href);
           u.searchParams.set("tema", document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light");
+          // Puerta "CRM" desde una pantalla con un cliente abierto (ej. su ficha): ir a ese cliente en el CRM.
+          if (!u.searchParams.has("volver") && typeof window.caddyCrmDestino === "function") {
+            var destino = window.caddyCrmDestino();
+            if (destino) u.searchParams.set("volver", destino);
+          }
           window.caddyIrA("caddy_crm", u.toString(), u.searchParams.has("volver"));
         }, true);
       </script>

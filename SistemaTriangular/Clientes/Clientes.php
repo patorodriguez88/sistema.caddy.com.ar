@@ -3472,7 +3472,7 @@ En la siguiente tabla figuran los clientes relacionados con el cliente principal
     <!-- webhook -->
     <script src="Procesos/js/webhook.js"></script>
     <!-- claves de integración (WePoint) -->
-    <script src="Procesos/js/integraciones.js"></script>
+    <script src="Procesos/js/integraciones.js?v=<?php echo @filemtime(__DIR__ . '/Procesos/js/integraciones.js') ?: time(); ?>"></script>
     <script src="Procesos/js/kpi_cliente.js?v=<?php echo @filemtime(__DIR__ . '/Procesos/js/kpi_cliente.js') ?: time(); ?>"></script>
     <!-- Direcciones -->
     <script async defer

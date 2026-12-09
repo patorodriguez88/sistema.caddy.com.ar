@@ -200,6 +200,9 @@
                                             </div>
 
 
+                                            <!-- Indicadores del transportista en el rango (Procesos/php/kpi_externo.php), con el semáforo de Home → Indicadores -->
+                                            <div id="kpi_externo" class="mb-2" style="display:none"></div>
+
                                             <div class="table-responsive">
                                                 <table id="desempeno_tabla" class="table table-striped table-sm w-100" style="display:none;font-size:11px;white-space:nowrap;vertical-align:middle">
                                                     <thead>

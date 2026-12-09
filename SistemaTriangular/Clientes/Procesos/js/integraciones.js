@@ -8,6 +8,8 @@ function claveIntEsc(texto) {
 function cargarClavesIntegracion(clienteId) {
   cargarEstadoTiendaNube(clienteId);
   cargarResumenCrm(clienteId);
+  // La puerta "CRM" de la barra de arriba lleva a este cliente en el CRM (Menu/head.html)
+  window.caddyCrmDestino = function () { return "/cliente.php?id=" + parseInt(clienteId, 10); };
   if (typeof cargarServicioCliente === "function") cargarServicioCliente(clienteId);
   $("#btn_crear_clave_integracion").data("cliente-id", clienteId).show();
   $.ajax({
