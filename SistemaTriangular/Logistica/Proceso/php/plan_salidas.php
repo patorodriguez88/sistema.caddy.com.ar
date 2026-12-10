@@ -8,6 +8,8 @@
 //   excepcion          (fecha, tipo, recorrido, hora, nota) / excepcion_borrar (id)
 //   config             (clave, valor)
 //   probar             (alta, flex, localidad) → fecha prometida con la regla que aplicó
+//   vincular           (textos[], idLocalidad | nueva + cp, corregir) → nombres mal escritos → una localidad (alias)
+//   mapa               (geocodificar) → localidades del interior con coordenadas, envíos y recorridos que las pisan
 //   precargar          → arma el plan con las salidas y entregas reales de las últimas 8 semanas (no toca lo cargado a mano)
 include_once __DIR__ . '/../../../Conexion/Conexioni.php';
 require_once __DIR__ . '/../../../Menu/php/permisos_menu.php';
@@ -150,6 +152,28 @@ if ($accion === 'probar') {
     $res = ps_fecha_prometida($mysqli, ['alta' => $alta, 'flex' => !empty($_POST['flex']), 'localidad' => (string) ($_POST['localidad'] ?? '')]);
     $res['dia'] = PS_DIAS[(int) date('N', strtotime($res['fecha']))];
     ps_out(['ok' => true] + $res);
+}
+
+if ($accion === 'vincular') {
+    $textos = array_filter((array) ($_POST['textos'] ?? []), 'is_string');
+    if (!$textos) ps_out(['ok' => false, 'error' => 'Elegí al menos un nombre para vincular.']);
+    try {
+        $id = (int) ($_POST['idLocalidad'] ?? 0);
+        if (!$id) $id = ps_crear_localidad($mysqli, (string) ($_POST['nueva'] ?? ''), (string) ($_POST['cp'] ?? ''));
+        ps_out(['ok' => true] + ps_vincular($mysqli, $textos, $id, !empty($_POST['corregir']), $usuario));
+    } catch (RuntimeException $e) {
+        ps_out(['ok' => false, 'error' => $e->getMessage()]);
+    }
+}
+
+if ($accion === 'mapa') {
+    try {
+        $mysqli->query("SELECT Lat FROM Localidades LIMIT 1");
+    } catch (Throwable $e) {
+        ps_out(['ok' => false, 'error' => 'Falta correr la migración 2026_12_10_localidades_alias_mapa.sql en esta base.']);
+    }
+    $g = ps_geocodificar($mysqli, (int) ($_POST['geocodificar'] ?? 0) > 0 ? 40 : 0);
+    ps_out(['ok' => true, 'geo' => $g] + ps_mapa($mysqli));
 }
 
 if ($accion === 'precargar') ps_out(['ok' => true] + ps_precargar($mysqli, $usuario));

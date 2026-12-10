@@ -44,15 +44,23 @@ function ps_es_capital(?string $localidad, ?string $cp = ''): bool
     return false;
 }
 
-// [nombre normalizado => [ids]] de Localidades. Hay nombres repetidos (Villa Carlos Paz, Embalse): se usan todos.
-function ps_mapa_localidades(mysqli $db): array
+// [nombre normalizado => [ids]] de Localidades, más los alias (nombres como llegan en los envíos, vinculados
+// desde el Plan de Salidas: "IIA" → Ischilín). Hay nombres repetidos (Villa Carlos Paz, Embalse): se usan todos.
+function ps_mapa_localidades(mysqli $db, bool $recargar = false): array
 {
     static $mapa = null;
-    if ($mapa !== null) return $mapa;
+    if ($mapa !== null && !$recargar) return $mapa;
     $mapa = [];
     foreach ($db->query("SELECT id, Localidad FROM Localidades")->fetch_all(MYSQLI_ASSOC) as $r) {
         $n = ps_normalizar($r['Localidad']);
         if ($n !== '') $mapa[$n][] = (int) $r['id'];
+    }
+    try {
+        foreach ($db->query("SELECT Alias, idLocalidad FROM localidades_alias")->fetch_all(MYSQLI_ASSOC) as $r) {
+            if (!isset($mapa[$r['Alias']])) $mapa[$r['Alias']] = [(int) $r['idLocalidad']];
+        }
+    } catch (Throwable $e) {
+        // sin la migración de alias
     }
     return $mapa;
 }
@@ -279,31 +287,160 @@ function ps_precargar(mysqli $mysqli, string $usuario): array
             'sinLocalidad' => array_slice($sinMatch, 0, 30, true)];
 }
 
-// Cobertura: localidades del interior que recibieron envíos en la ventana y si alguna salida del plan las pisa.
-function ps_cobertura(mysqli $mysqli): array
+// Envíos del interior de la ventana agrupados por localidad. Las que coinciden con Logística → Localidades
+// (por nombre o alias) van con clave "id<N>"; las que no, por nombre normalizado, con cómo llegan escritas
+// y un domicilio de ejemplo para que el operador la pueda buscar.
+function ps_envios_interior(mysqli $db): array
 {
-    [$desde, $hasta] = ps_ventana($mysqli);
-    $st = $mysqli->prepare("SELECT LocalidadDestino AS Loc, COUNT(*) AS n FROM TransClientes
-                            WHERE Eliminado = 0 AND TipoDeComprobante = 'Remito' AND Fecha BETWEEN ? AND ? GROUP BY LocalidadDestino");
+    static $cache = null;
+    if ($cache !== null) return $cache;
+    [$desde, $hasta] = ps_ventana($db);
+    $st = $db->prepare("SELECT TRIM(LocalidadDestino) AS Loc, COUNT(*) AS n, MAX(DomicilioDestino) AS Dom FROM TransClientes
+                        WHERE Eliminado = 0 AND TipoDeComprobante = 'Remito' AND Fecha BETWEEN ? AND ? GROUP BY TRIM(LocalidadDestino)");
     $st->bind_param('ss', $desde, $hasta);
     $st->execute();
     $filas = $st->get_result()->fetch_all(MYSQLI_ASSOC);
     $st->close();
-    $cubiertas = [];
-    foreach ($mysqli->query("SELECT DISTINCT pl.idLocalidad FROM plan_salidas_localidades pl
-                             JOIN plan_salidas p ON p.Recorrido = pl.Recorrido AND p.Activo = 1")->fetch_all(MYSQLI_ASSOC) as $r) $cubiertas[(int) $r['idLocalidad']] = true;
     $agg = [];
     foreach ($filas as $r) {
-        $loc = trim((string) $r['Loc']);
+        $loc = (string) $r['Loc'];
         if ($loc === '' || ps_es_capital($loc)) continue;
-        $ids = ps_localidad_ids($mysqli, $loc);
+        $ids = ps_localidad_ids($db, $loc);
         $k = $ids ? 'id' . $ids[0] : 'x' . ps_normalizar($loc);
-        $agg[$k]['nombre'] = $agg[$k]['nombre'] ?? $loc;
-        $agg[$k]['envios'] = ($agg[$k]['envios'] ?? 0) + (int) $r['n'];
-        $agg[$k]['enLocalidades'] = (bool) $ids;
-        $agg[$k]['cubierta'] = $ids && array_filter($ids, fn($i) => isset($cubiertas[$i]));
+        if (!isset($agg[$k])) $agg[$k] = ['nombre' => $loc, 'envios' => 0, 'ids' => $ids, 'textos' => [], 'ejemplo' => ''];
+        $agg[$k]['envios'] += (int) $r['n'];
+        $agg[$k]['textos'][] = $loc;
+        if ($agg[$k]['ejemplo'] === '' && trim((string) $r['Dom']) !== '') $agg[$k]['ejemplo'] = trim((string) $r['Dom']);
     }
-    $agg = array_values(array_filter($agg, fn($x) => !$x['cubierta'] && $x['envios'] >= 3));
-    usort($agg, fn($a, $b) => $b['envios'] <=> $a['envios']);
-    return ['desde' => $desde, 'hasta' => $hasta, 'sinSalida' => array_slice($agg, 0, 40)];
+    return $cache = ['desde' => $desde, 'hasta' => $hasta, 'porLocalidad' => $agg];
+}
+
+// Ids de localidades que pisa algún recorrido con al menos un día activo en el plan.
+function ps_localidades_cubiertas(mysqli $db): array
+{
+    $c = [];
+    foreach ($db->query("SELECT DISTINCT pl.idLocalidad FROM plan_salidas_localidades pl
+                         JOIN plan_salidas p ON p.Recorrido = pl.Recorrido AND p.Activo = 1")->fetch_all(MYSQLI_ASSOC) as $r) $c[(int) $r['idLocalidad']] = true;
+    return $c;
+}
+
+// Cobertura: localidades del interior con envíos (≥ 3 en la ventana) que ningún recorrido del plan pisa,
+// separadas en las que existen en Localidades (se asignan a un recorrido) y las que no (se vinculan o se crean).
+function ps_cobertura(mysqli $db): array
+{
+    $e = ps_envios_interior($db);
+    $cub = ps_localidades_cubiertas($db);
+    $sinSalida = [];
+    $sinLocalidad = [];
+    foreach ($e['porLocalidad'] as $x) {
+        if ($x['envios'] < 3) continue;
+        if (!$x['ids']) { $sinLocalidad[] = ['nombre' => $x['nombre'], 'envios' => $x['envios'], 'textos' => $x['textos'], 'ejemplo' => $x['ejemplo']]; continue; }
+        if (array_filter($x['ids'], fn($i) => isset($cub[$i]))) continue;
+        $sinSalida[] = ['nombre' => $x['nombre'], 'envios' => $x['envios'], 'id' => $x['ids'][0]];
+    }
+    $orden = fn($a, $b) => $b['envios'] <=> $a['envios'];
+    usort($sinSalida, $orden);
+    usort($sinLocalidad, $orden);
+    return ['desde' => $e['desde'], 'hasta' => $e['hasta'], 'sinSalida' => array_slice($sinSalida, 0, 60), 'sinLocalidad' => array_slice($sinLocalidad, 0, 60)];
+}
+
+// Vincula nombres como llegan en los envíos a una localidad. Con $corregir, además reescribe esos nombres
+// en TransClientes con el nombre de la localidad (todos los envíos con exactamente ese texto).
+function ps_vincular(mysqli $db, array $textos, int $idLocalidad, bool $corregir, string $usuario): array
+{
+    $loc = $db->query("SELECT id, Localidad FROM Localidades WHERE id = " . (int) $idLocalidad)->fetch_assoc();
+    if (!$loc) throw new RuntimeException('La localidad elegida no existe.');
+    $propio = ps_normalizar($loc['Localidad']);
+    $ahora = date('Y-m-d H:i:s');
+    $ins = $db->prepare("INSERT INTO localidades_alias (Alias, Texto, idLocalidad, Usuario, Creado) VALUES (?, ?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE Texto = VALUES(Texto), idLocalidad = VALUES(idLocalidad), Usuario = VALUES(Usuario), Creado = VALUES(Creado)");
+    $alias = 0;
+    $limpios = [];
+    foreach ($textos as $t) {
+        $t = mb_substr(trim((string) $t), 0, 120);
+        $n = mb_substr(ps_normalizar($t), 0, 80);
+        if ($t === '' || $n === '') continue;
+        $limpios[] = $t;
+        if ($n === $propio) continue;
+        $ins->bind_param('ssiss', $n, $t, $idLocalidad, $usuario, $ahora);
+        $ins->execute();
+        $alias++;
+    }
+    $corregidos = 0;
+    if ($corregir && $limpios) {
+        $marcas = implode(',', array_fill(0, count($limpios), '?'));
+        $st = $db->prepare("UPDATE TransClientes SET LocalidadDestino = ? WHERE Eliminado = 0 AND TRIM(LocalidadDestino) IN ($marcas)");
+        $params = array_merge([$loc['Localidad']], $limpios);
+        $st->bind_param(str_repeat('s', count($params)), ...$params);
+        $st->execute();
+        $corregidos = $st->affected_rows;
+    }
+    ps_mapa_localidades($db, true);
+    return ['alias' => $alias, 'corregidos' => $corregidos, 'localidad' => $loc['Localidad']];
+}
+
+// Alta rápida de una localidad de Córdoba desde el Plan de Salidas (mismos campos que Logística → Localidades).
+function ps_crear_localidad(mysqli $db, string $nombre, string $cp): int
+{
+    $nombre = mb_substr(trim(preg_replace('/\s+/', ' ', $nombre)), 0, 50);
+    if ($nombre === '') throw new RuntimeException('Escribí el nombre de la localidad.');
+    $ids = ps_mapa_localidades($db)[ps_normalizar($nombre)] ?? [];
+    if ($ids) return $ids[0];
+    $cp = mb_substr(trim($cp), 0, 10);
+    $st = $db->prepare("INSERT INTO Localidades (Localidad, Provincia, Recorrido, Km, Web, Cp, DiaSalida) VALUES (?, 'Cordoba', '', '', 0, ?, '')");
+    $st->bind_param('ss', $nombre, $cp);
+    $st->execute();
+    $id = (int) $db->insert_id;
+    ps_mapa_localidades($db, true);
+    return $id;
+}
+
+// Completa Lat/Lng de las localidades que no tienen, de a $max por llamada (Geocoding de Google, key de servidor).
+// Las que Google no encuentra quedan en 0,0 para no volver a buscarlas. Devuelve cuántas quedan sin coordenadas.
+function ps_geocodificar(mysqli $db, int $max = 25): array
+{
+    $cfg = __DIR__ . '/../../../Conexion/google_config.php';
+    if (!is_file($cfg)) return ['hechas' => 0, 'faltan' => 0, 'error' => 'Falta Conexion/google_config.php en este servidor.'];
+    require_once $cfg;
+    $filas = $db->query("SELECT id, Localidad FROM Localidades WHERE Lat IS NULL LIMIT " . (int) $max)->fetch_all(MYSQLI_ASSOC);
+    $up = $db->prepare("UPDATE Localidades SET Lat = ?, Lng = ? WHERE id = ?");
+    $hechas = 0;
+    foreach ($filas as $r) {
+        $url = 'https://maps.googleapis.com/maps/api/geocode/json?region=ar&components=' . rawurlencode('country:AR|administrative_area:Cordoba')
+             . '&address=' . rawurlencode($r['Localidad'] . ', Córdoba, Argentina') . '&key=' . GOOGLE_API_KEY_SERVER;
+        $ctx = stream_context_create(['http' => ['timeout' => 8]]);
+        $j = json_decode((string) @file_get_contents($url, false, $ctx), true);
+        $status = $j['status'] ?? '';
+        if ($status !== 'OK' && $status !== 'ZERO_RESULTS') break; // cuota o key: se reintenta en la próxima
+        $p = $j['results'][0]['geometry']['location'] ?? ['lat' => 0, 'lng' => 0];
+        $lat = (float) $p['lat'];
+        $lng = (float) $p['lng'];
+        $id = (int) $r['id'];
+        $up->bind_param('ddi', $lat, $lng, $id);
+        $up->execute();
+        $hechas++;
+    }
+    $faltan = (int) $db->query("SELECT COUNT(*) AS n FROM Localidades WHERE Lat IS NULL")->fetch_assoc()['n'];
+    return ['hechas' => $hechas, 'faltan' => $faltan];
+}
+
+// Datos del mapa del interior: localidades con coordenadas, envíos de la ventana y recorridos del plan que las pisan.
+function ps_mapa(mysqli $db): array
+{
+    $e = ps_envios_interior($db);
+    $envios = [];
+    foreach ($e['porLocalidad'] as $x) foreach ($x['ids'] as $i) $envios[$i] = ($envios[$i] ?? 0) + $x['envios'];
+    $recs = [];
+    foreach ($db->query("SELECT pl.idLocalidad, pl.Recorrido FROM plan_salidas_localidades pl
+                         WHERE EXISTS (SELECT 1 FROM plan_salidas p WHERE p.Recorrido = pl.Recorrido AND p.Activo = 1)")->fetch_all(MYSQLI_ASSOC) as $r) {
+        $recs[(int) $r['idLocalidad']][] = (int) $r['Recorrido'];
+    }
+    $locs = [];
+    foreach ($db->query("SELECT id, Localidad, Lat, Lng FROM Localidades WHERE Lat IS NOT NULL AND NOT (Lat = 0 AND Lng = 0)")->fetch_all(MYSQLI_ASSOC) as $r) {
+        $id = (int) $r['id'];
+        if (ps_es_capital($r['Localidad'])) continue;
+        $locs[] = ['id' => $id, 'nombre' => $r['Localidad'], 'lat' => (float) $r['Lat'], 'lng' => (float) $r['Lng'],
+                   'envios' => $envios[$id] ?? 0, 'recorridos' => $recs[$id] ?? []];
+    }
+    return ['desde' => $e['desde'], 'hasta' => $e['hasta'], 'localidades' => $locs];
 }

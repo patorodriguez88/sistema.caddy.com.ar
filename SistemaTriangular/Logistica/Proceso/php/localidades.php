@@ -62,8 +62,6 @@ if (isset($_POST['ActualizarLocalidad'])) {
 
     // Tipos: s=string, d=double, i=int
     $stmt->bind_param("sssdissi", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida, $id);
-    // OJO: algunos editores meten espacios; si da error, usá:
-    // $stmt->bind_param("sssdis si", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida, $id);
 
     $ok = $stmt->execute();
     $stmt->close();
@@ -112,25 +110,7 @@ if (isset($_POST['AgregarLocalidad'])) {
         exit;
     }
 
-    // s s s d i s s
-    $stmt->bind_param("sssdis s", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida);
-    // OJO: algunos servidores no aceptan el espacio en "sssdis s".
-    // Usá sin espacios:
-    // $stmt->bind_param("sssdis s", ...)  ← si te tira error, reemplazá por:
-    // $stmt->bind_param("sssdis s", ...)  ← editor puede auto-agregar espacio
-    // CORRECTO definitivamente:
-    // $stmt->bind_param("sssdis s", ...)  ← si ves cualquier error, usá la línea de abajo exacta:
-    // $stmt->bind_param("sssdis s", ...)  
-
-    // ← Para evitar confusión, dejo la versión sin espacios:
-    // $stmt->bind_param("sssdis s", ...)  (si hay error de sintaxis, copiá la línea siguiente exacta:)
-    // $stmt->bind_param("sssdis s", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida);
-
-    // *** Si tu editor rompe el string de tipos, PEGÁ EXACTO ESTO: ***
-    // $stmt->bind_param("sssdis s", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida);
-
-    // Para evitar susceptibilidades del editor, finalmente:
-    $stmt->bind_param("sssdis s", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida);
+    $stmt->bind_param("sssdiss", $Localidad, $Provincia, $Recorrido, $Km, $Web, $Cp, $DiaSalida);
 
     $ok    = $stmt->execute();
     $newId = $stmt->insert_id ?? 0;
