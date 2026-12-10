@@ -379,6 +379,83 @@ function ps_vincular(mysqli $db, array $textos, int $idLocalidad, bool $corregir
     return ['alias' => $alias, 'corregidos' => $corregidos, 'localidad' => $loc['Localidad']];
 }
 
+// Localidad que aparece escrita en el domicilio ("Sarmiento 560, La Calera, Provincia de Córdoba" → La Calera):
+// la que aparece como palabras completas más a la derecha. Sirve para sugerir cuando la localidad llegó mal.
+function ps_localidad_en_domicilio(mysqli $db, ?string $domicilio): ?array
+{
+    // "Calle 123, Localidad, Provincia": la calle no cuenta (hay calles que se llaman como localidades: Sarmiento, Pilar)
+    $partes = array_map('trim', explode(',', (string) $domicilio));
+    if (count($partes) > 1) array_shift($partes);
+    $d = ' ' . ps_normalizar(implode(' ', $partes)) . ' ';
+    if (trim($d) === '') return null;
+    static $nombres = null;
+    if ($nombres === null) {
+        $nombres = [];
+        foreach ($db->query("SELECT id, Localidad FROM Localidades")->fetch_all(MYSQLI_ASSOC) as $r) {
+            $n = ps_normalizar($r['Localidad']);
+            if (strlen($n) >= 4 && !isset($nombres[$n])) $nombres[$n] = ['id' => (int) $r['id'], 'nombre' => $r['Localidad']];
+        }
+        uksort($nombres, fn($a, $b) => strlen($b) <=> strlen($a));
+    }
+    // la localidad suele venir después de la calle ("Av. Pilar 123, Oncativo"): gana la que aparece más a la derecha
+    $mejor = null;
+    $pos = -1;
+    foreach ($nombres as $n => $l) {
+        $p = strrpos($d, " $n ");
+        if ($p === false) continue;
+        $fin = $p + strlen($n); // por dónde termina: "Villa María" y "María" terminan igual y gana la más larga (van ordenadas)
+        if ($fin > $pos) { $pos = $fin; $mejor = $l; }
+    }
+    if ($mejor) return $mejor;
+    // Sin localidad del interior: ¿es Córdoba Capital? ("X5000 AGG", "Ciudad de Córdoba", "…, Córdoba, …")
+    foreach ($partes as $parte) {
+        if (!ps_es_capital($parte)) continue;
+        foreach ($nombres as $n => $l) if (ps_es_capital($l['nombre'])) return $l;
+    }
+    return null;
+}
+
+// Envíos de la ventana que llegaron con alguno de estos nombres de localidad, con la localidad sugerida.
+function ps_envios_de_nombre(mysqli $db, array $textos): array
+{
+    $textos = array_values(array_filter(array_map(fn($t) => trim((string) $t), $textos), 'strlen'));
+    if (!$textos) return [];
+    [$desde, $hasta] = ps_ventana($db);
+    $marcas = implode(',', array_fill(0, count($textos), '?'));
+    $st = $db->prepare("SELECT id, Fecha, CodigoSeguimiento, ClienteDestino, DomicilioDestino, LocalidadDestino, RazonSocial FROM TransClientes
+                        WHERE Eliminado = 0 AND TipoDeComprobante = 'Remito' AND Fecha BETWEEN ? AND ? AND TRIM(LocalidadDestino) IN ($marcas)
+                        ORDER BY Fecha DESC LIMIT 300");
+    $params = array_merge([$desde, $hasta], $textos);
+    $st->bind_param(str_repeat('s', count($params)), ...$params);
+    $st->execute();
+    $out = [];
+    foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $sug = ps_localidad_en_domicilio($db, $r['DomicilioDestino']);
+        $out[] = ['id' => (int) $r['id'], 'fecha' => $r['Fecha'], 'codigo' => $r['CodigoSeguimiento'], 'destinatario' => trim((string) $r['ClienteDestino']),
+                  'domicilio' => trim((string) $r['DomicilioDestino']), 'localidad' => $r['LocalidadDestino'], 'remitente' => $r['RazonSocial'],
+                  'sugerida' => $sug ? $sug['nombre'] : null];
+    }
+    return $out;
+}
+
+// Corrige la localidad de envíos puntuales: [idTransClientes => idLocalidad]. Graba el nombre de la localidad.
+function ps_asignar_envios(mysqli $db, array $asignaciones): int
+{
+    $nombres = [];
+    foreach ($db->query("SELECT id, Localidad FROM Localidades")->fetch_all(MYSQLI_ASSOC) as $r) $nombres[(int) $r['id']] = $r['Localidad'];
+    $st = $db->prepare("UPDATE TransClientes SET LocalidadDestino = ? WHERE id = ? AND Eliminado = 0");
+    $n = 0;
+    foreach ($asignaciones as $idEnvio => $idLoc) {
+        $idEnvio = (int) $idEnvio;
+        if ($idEnvio <= 0 || !isset($nombres[(int) $idLoc])) continue;
+        $nom = $nombres[(int) $idLoc];
+        $st->bind_param('si', $nom, $idEnvio);
+        $st->execute();
+        $n += $st->affected_rows;
+    }
+    return $n;
+}
+
 // Alta rápida de una localidad de Córdoba desde el Plan de Salidas (mismos campos que Logística → Localidades).
 function ps_crear_localidad(mysqli $db, string $nombre, string $cp): int
 {

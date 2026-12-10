@@ -9,6 +9,8 @@
 //   config             (clave, valor)
 //   probar             (alta, flex, localidad) → fecha prometida con la regla que aplicó
 //   vincular           (textos[], idLocalidad | nueva + cp, corregir) → nombres mal escritos → una localidad (alias)
+//   envios_nombre      (textos[]) → envíos de la ventana con esos nombres, con la localidad sugerida por el domicilio
+//   asignar_envios     (asignar[idEnvio] = idLocalidad) → corrige la localidad de esos envíos, uno por uno
 //   mapa               (geocodificar) → localidades del interior con coordenadas, envíos y recorridos que las pisan
 //   precargar          → arma el plan con las salidas y entregas reales de las últimas 8 semanas (no toca lo cargado a mano)
 include_once __DIR__ . '/../../../Conexion/Conexioni.php';
@@ -164,6 +166,16 @@ if ($accion === 'vincular') {
     } catch (RuntimeException $e) {
         ps_out(['ok' => false, 'error' => $e->getMessage()]);
     }
+}
+
+if ($accion === 'envios_nombre') {
+    ps_out(['ok' => true, 'envios' => ps_envios_de_nombre($mysqli, array_filter((array) ($_POST['textos'] ?? []), 'is_string'))]);
+}
+
+if ($accion === 'asignar_envios') {
+    $a = (array) ($_POST['asignar'] ?? []);
+    if (!$a) ps_out(['ok' => false, 'error' => 'No elegiste localidad para ningún envío.']);
+    ps_out(['ok' => true, 'corregidos' => ps_asignar_envios($mysqli, $a)]);
 }
 
 if ($accion === 'mapa') {

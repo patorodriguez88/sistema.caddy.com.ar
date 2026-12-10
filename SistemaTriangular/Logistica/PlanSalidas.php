@@ -121,7 +121,7 @@ if (is_file(__DIR__ . '/../Conexion/google_config.php')) require_once __DIR__ . 
 
                     <div class="card"><div class="card-body">
                         <h5 class="mb-1"><i class="mdi mdi-map-marker-question-outline"></i> Nombres de localidad que no reconocemos</h5>
-                        <p class="text-muted small mb-2">Así llegan escritas en los envíos del interior y no coinciden con ninguna localidad de Logística → Localidades, así que sus envíos se prometen con el tope de horas. Buscalas (el domicilio de ejemplo y el link a Google Maps ayudan), tildá las que son el mismo lugar y vinculalas a una localidad existente o creala. Desde ahí en adelante se reconocen solas.</p>
+                        <p class="text-muted small mb-2">Así llegan escritas en los envíos del interior y no coinciden con ninguna localidad de Logística → Localidades, así que sus envíos se prometen con el tope de horas. Si un nombre es siempre el mismo lugar, tildalo y <b>vinculalo</b> a una localidad (existente o nueva): desde ahí se reconoce solo. Si es un departamento o un código que mezcla lugares ("Colón", "Punilla"), tocá <b>Ver envíos</b> y asigná la localidad de cada uno; el sistema sugiere la que aparece en el domicilio.</p>
                         <div id="ps_sin_localidad" class="text-muted small">Calculando…</div>
                     </div></div>
 
@@ -189,6 +189,21 @@ if (is_file(__DIR__ . '/../Conexion/google_config.php')) require_once __DIR__ . 
                 <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="corregir" id="ps_vinc_corregir" value="1" checked><label class="form-check-label" for="ps_vinc_corregir">Corregir también el nombre en los envíos ya cargados <small class="text-muted d-block">Reemplaza esos textos por el nombre de la localidad en todos los envíos que lo tengan escrito exactamente así.</small></label></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Vincular</button></div>
+        </form></div>
+    </div>
+
+    <div class="modal fade" id="ps_modal_envios" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable"><form class="modal-content" id="ps_form_envios">
+            <div class="modal-header"><h5 class="modal-title" id="ps_envios_titulo">Envíos</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <p class="text-muted small mb-2">Cada envío puede ser de una localidad distinta. La sugerida sale del domicilio; revisala, cambiala si hace falta y guardá. Se corrige la localidad de cada envío; no se crea ningún vínculo para el nombre.</p>
+                <div class="d-flex gap-2 mb-2">
+                    <input class="form-control form-control-sm" id="ps_env_todos" list="ps_localidades_dl" placeholder="Poner la misma localidad a los tildados…" style="max-width:320px">
+                    <button type="button" class="btn btn-sm btn-light" id="ps_env_aplicar">Aplicar a los tildados</button>
+                </div>
+                <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr class="text-muted"><th style="width:28px"><input type="checkbox" class="form-check-input" id="ps_env_tildar"></th><th>Fecha</th><th>Código</th><th>Remitente</th><th>Destinatario</th><th>Domicilio</th><th style="min-width:200px">Localidad</th></tr></thead><tbody id="ps_env_lista"></tbody></table></div>
+            </div>
+            <div class="modal-footer"><span class="text-muted small me-auto" id="ps_env_resumen"></span><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar localidades</button></div>
         </form></div>
     </div>
 
