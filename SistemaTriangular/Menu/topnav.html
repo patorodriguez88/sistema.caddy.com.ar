@@ -649,6 +649,13 @@ controlarAccesoAlSistema(); ?>
                 >Recorridos</a
               >
               <?php endif; ?>
+              <?php if (tieneMenuPermiso('Logistica', 'Plan de Salidas')): ?>
+              <a
+                href="/SistemaTriangular/Logistica/PlanSalidas.php"
+                class="dropdown-item"
+                >Plan de Salidas</a
+              >
+              <?php endif; ?>
               <?php if (tieneMenuPermiso('Logistica', 'Bolsines')): ?>
               <a
                 href="/SistemaTriangular/Logistica/Bolsines.php"
@@ -673,7 +680,7 @@ controlarAccesoAlSistema(); ?>
               <?php endif; ?>
               <?php if (tieneMenuPermiso('Logistica', 'Calendario')): ?>
               <a
-                href="/SistemaTriangular/Logistica/calendario.php"
+                href="/SistemaTriangular/Logistica/Calendario.php"
                 class="dropdown-item"
                 >Calendario</a
               >
