@@ -136,8 +136,10 @@
           var q = encodeURIComponent((x.ejemplo ? x.ejemplo + ", " : "") + x.nombre + ", Córdoba, Argentina");
           return '<tr><td><input type="checkbox" class="form-check-input ps-sl" data-i="' + i + '"></td><td><b>' + esc(x.nombre) + "</b>" +
             (x.textos.length > 1 ? ' <span class="text-muted">(' + x.textos.map(esc).join(" · ") + ")</span>" : "") + '</td><td class="text-end">' + x.envios + "</td><td>" + esc(x.ejemplo) + "</td>" +
-            '<td class="text-nowrap"><a href="https://www.google.com/maps/search/' + q + '" target="_blank" rel="noopener" title="Buscar en Google Maps"><i class="mdi mdi-google-maps"></i> Buscar</a></td></tr>';
-        }).join("") + '</tbody></table></div><button type="button" class="btn btn-sm btn-primary" id="ps_vincular" disabled><i class="mdi mdi-link-variant"></i> Vincular seleccionadas…</button>');
+            '<td class="text-nowrap"><a href="#" class="ps-ver-envios me-2" data-i="' + i + '"><i class="mdi mdi-format-list-bulleted"></i> Ver envíos</a>' +
+            '<a href="https://www.google.com/maps/search/' + q + '" target="_blank" rel="noopener" title="Buscar en Google Maps"><i class="mdi mdi-google-maps"></i> Buscar</a></td></tr>';
+        }).join("") + '</tbody></table></div><button type="button" class="btn btn-sm btn-primary" id="ps_vincular" disabled><i class="mdi mdi-link-variant"></i> Vincular seleccionadas…</button>' +
+        ' <button type="button" class="btn btn-sm btn-light ps-ver-envios" id="ps_ver_envios_sel" disabled><i class="mdi mdi-format-list-bulleted"></i> Ver envíos de las seleccionadas</button>');
 
       if (!r.sinSalida.length) $("#ps_cobertura").html('<span class="text-success"><i class="mdi mdi-check-circle"></i> Todas las localidades del interior con envíos tienen al menos una salida planificada.</span>');
       else $("#ps_cobertura").html(r.sinSalida.map(function (x) {
@@ -245,7 +247,7 @@
   });
 
   // ---- vincular nombres sin reconocer ----
-  $(document).on("change", ".ps-sl", function () { $("#ps_vincular").prop("disabled", !$(".ps-sl:checked").length); });
+  $(document).on("change", ".ps-sl", function () { $("#ps_vincular, #ps_ver_envios_sel").prop("disabled", !$(".ps-sl:checked").length); });
   function elegidos() { return $(".ps-sl:checked").map(function () { return COB.sinLocalidad[$(this).data("i")]; }).get(); }
   $(document).on("click", "#ps_vincular", function () {
     var sel = elegidos();
@@ -278,6 +280,55 @@
     post(datos).then(function (r) {
       bootstrap.Modal.getInstance(document.getElementById("ps_modal_vincular")).hide();
       Swal.fire({ icon: "success", text: "Vinculadas a " + r.localidad + "." + (r.corregidos ? " Se corrigió el nombre en " + r.corregidos + " envíos." : "") + " Si ningún recorrido pisa " + r.localidad + ", va a aparecer abajo para asignarla." });
+      recarga();
+    });
+  });
+
+  // ---- abrir un nombre en sus envíos y asignar la localidad de cada uno ----
+  $(document).on("click", ".ps-ver-envios", function (ev) {
+    ev.preventDefault();
+    var sel = $(this).is("[data-i]") ? [COB.sinLocalidad[$(this).data("i")]] : elegidos();
+    var textos = [];
+    sel.forEach(function (x) { textos = textos.concat(x.textos); });
+    $("#ps_envios_titulo").text("Envíos con localidad " + sel.map(function (x) { return "\"" + x.nombre + "\""; }).join(", "));
+    $("#ps_env_lista").html('<tr><td colspan="7" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span></td></tr>');
+    $("#ps_env_todos").val("");
+    $("#ps_env_tildar").prop("checked", false);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("ps_modal_envios")).show();
+    post({ accion: "envios_nombre", textos: textos }).then(function (r) {
+      var sug = r.envios.filter(function (e) { return e.sugerida; }).length;
+      $("#ps_env_resumen").text(r.envios.length + " envíos en 8 semanas · " + sug + " con localidad sugerida por el domicilio");
+      $("#ps_env_lista").html(r.envios.map(function (e) {
+        var q = encodeURIComponent(e.domicilio + ", Argentina");
+        return '<tr><td><input type="checkbox" class="form-check-input ps-env-tilde"></td><td class="text-nowrap">' + e.fecha.split("-").reverse().join("/") + '</td><td class="text-nowrap">' + esc(e.codigo) + "</td><td>" + esc(e.remitente) + "</td><td>" + esc(e.destinatario) + "</td>" +
+          '<td>' + esc(e.domicilio) + ' <a href="https://www.google.com/maps/search/' + q + '" target="_blank" rel="noopener" title="Ver en Google Maps"><i class="mdi mdi-google-maps"></i></a></td>' +
+          '<td><input class="form-control form-control-sm ps-env-loc" list="ps_localidades_dl" data-id="' + e.id + '" value="' + esc(e.sugerida || "") + '" placeholder="Localidad"' + (e.sugerida ? ' title="Sugerida por el domicilio"' : "") + "></td></tr>";
+      }).join("") || '<tr><td colspan="7" class="text-muted">Sin envíos en las últimas 8 semanas.</td></tr>');
+    });
+  });
+  $("#ps_env_tildar").on("change", function () { $(".ps-env-tilde").prop("checked", this.checked); });
+  $("#ps_env_aplicar").on("click", function () {
+    var v = $("#ps_env_todos").val();
+    if (!idLocalidad(v)) { Swal.fire({ icon: "warning", text: "Elegí una localidad de la lista." }); return; }
+    $(".ps-env-tilde:checked").closest("tr").find(".ps-env-loc").val(v);
+  });
+  $("#ps_form_envios").on("submit", function (ev) {
+    ev.preventDefault();
+    var datos = { accion: "asignar_envios" }, malas = 0, n = 0;
+    $(".ps-env-loc").each(function () {
+      var v = $(this).val().trim();
+      if (!v) return;
+      var id = idLocalidad(v);
+      if (!id) { malas++; $(this).addClass("is-invalid"); return; }
+      $(this).removeClass("is-invalid");
+      datos["asignar[" + $(this).data("id") + "]"] = id;
+      n++;
+    });
+    if (malas) { Swal.fire({ icon: "warning", text: malas + " localidades no están en la lista (marcadas en rojo). Elegilas de la lista o creá la localidad con \"Vincular\" → nueva." }); return; }
+    if (!n) { Swal.fire({ icon: "info", text: "No elegiste localidad para ningún envío." }); return; }
+    post(datos).then(function (r) {
+      bootstrap.Modal.getInstance(document.getElementById("ps_modal_envios")).hide();
+      Swal.fire({ icon: "success", text: "Se corrigió la localidad de " + r.corregidos + " envíos." });
       recarga();
     });
   });
