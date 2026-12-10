@@ -1,0 +1,309 @@
+<?php
+// Plan de Salidas: calendario semanal (recorrido × día × hora), localidades que pisa cada recorrido,
+// excepciones por fecha y la regla de fecha prometida. Un solo lugar para calcularla: la pantalla
+// Logística → Plan de Salidas la usa para "Probar" y el alta de envíos la va a usar para grabarla.
+// Tablas: Conexion/migraciones/2026_12_10_plan_salidas.sql.
+//
+// Regla (decidida el 9-10/12/2026):
+//   Flex:                     entra antes del corte (13:00) y es día hábil → el mismo día; si no, el día hábil siguiente.
+//   Simple a Córdoba Capital: el día hábil siguiente al alta, a cualquier hora.
+//   Simple al interior:       la próxima salida de un recorrido que pisa la localidad (desde el día siguiente).
+//   Sin salida planificada:   alta + 72 h (si cae domingo o feriado, el día hábil siguiente).
+// Día hábil: lunes a viernes; el sábado según la configuración (sabado_habil); nunca domingo ni feriado.
+
+const PS_DIAS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+
+function ps_normalizar(?string $t): string
+{
+    $t = mb_strtolower(trim((string) $t), 'UTF-8');
+    $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n', 'à' => 'a', 'è' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u']);
+    $t = preg_replace('/[^a-z0-9]+/', ' ', $t);
+    return trim(preg_replace('/\s+/', ' ', $t));
+}
+
+function ps_config(mysqli $db): array
+{
+    $c = ['sabado_habil' => '1', 'corte_flex' => '13:00', 'tope_horas' => '72', 'interior_mismo_dia' => '0'];
+    try {
+        foreach ($db->query("SELECT Clave, Valor FROM plan_salidas_config")->fetch_all(MYSQLI_ASSOC) as $r) $c[$r['Clave']] = $r['Valor'];
+    } catch (Throwable $e) {
+        // sin la migración corrida: valores por defecto
+    }
+    return $c;
+}
+
+// Córdoba Capital: por nombre ("Córdoba", "Capital", "Cordoba Capital", "Cba") o por código postal 5000–5016,
+// que a veces viene escrito en la localidad ("X5000ATO").
+function ps_es_capital(?string $localidad, ?string $cp = ''): bool
+{
+    $n = ps_normalizar($localidad);
+    if (in_array($n, ['cordoba', 'cordoba capital', 'capital', 'cba', 'cba capital', 'cordoba cap', 'ciudad de cordoba'], true)) return true;
+    foreach ([(string) $cp, (string) $localidad] as $t) {
+        if (preg_match('/(?:^|[^0-9])(50(?:0\d|1[0-6]))(?:[^0-9]|$)/', $t, $m)) return true;
+    }
+    return false;
+}
+
+// [nombre normalizado => [ids]] de Localidades. Hay nombres repetidos (Villa Carlos Paz, Embalse): se usan todos.
+function ps_mapa_localidades(mysqli $db): array
+{
+    static $mapa = null;
+    if ($mapa !== null) return $mapa;
+    $mapa = [];
+    foreach ($db->query("SELECT id, Localidad FROM Localidades")->fetch_all(MYSQLI_ASSOC) as $r) {
+        $n = ps_normalizar($r['Localidad']);
+        if ($n !== '') $mapa[$n][] = (int) $r['id'];
+    }
+    return $mapa;
+}
+
+function ps_localidad_ids(mysqli $db, ?string $localidad): array
+{
+    return ps_mapa_localidades($db)[ps_normalizar($localidad)] ?? [];
+}
+
+// Excepciones entre dos fechas: ['Y-m-d' => [['Tipo','Recorrido','HoraSalida'], ...]]
+function ps_excepciones(mysqli $db, string $desde, string $hasta): array
+{
+    $out = [];
+    try {
+        $st = $db->prepare("SELECT Fecha, Tipo, Recorrido, HoraSalida FROM plan_salidas_excepciones WHERE Fecha BETWEEN ? AND ?");
+        $st->bind_param('ss', $desde, $hasta);
+        $st->execute();
+        foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) $out[$r['Fecha']][] = $r;
+        $st->close();
+    } catch (Throwable $e) {
+    }
+    return $out;
+}
+
+function ps_es_feriado(string $fecha, array $exc): bool
+{
+    foreach ($exc[$fecha] ?? [] as $x) if ($x['Tipo'] === 'feriado') return true;
+    return false;
+}
+
+function ps_es_habil(string $fecha, array $cfg, array $exc): bool
+{
+    $dow = (int) date('N', strtotime($fecha));
+    if ($dow === 7) return false;
+    if ($dow === 6 && $cfg['sabado_habil'] !== '1') return false;
+    return !ps_es_feriado($fecha, $exc);
+}
+
+function ps_siguiente_habil(string $fecha, array $cfg, array $exc): string
+{
+    for ($i = 1; $i <= 15; $i++) {
+        $d = date('Y-m-d', strtotime("$fecha +$i day"));
+        if (ps_es_habil($d, $cfg, $exc)) return $d;
+    }
+    return date('Y-m-d', strtotime("$fecha +1 day"));
+}
+
+// ¿Sale el recorrido ese día? Plan semanal, salvo excepción "no_sale"; o salida extra ("sale").
+// Devuelve la hora programada ('' si sale sin hora) o null si no sale.
+function ps_sale(int $recorrido, string $fecha, array $diasPlan, array $exc): ?string
+{
+    foreach ($exc[$fecha] ?? [] as $x) {
+        if ((int) $x['Recorrido'] !== $recorrido) continue;
+        if ($x['Tipo'] === 'no_sale') return null;
+        if ($x['Tipo'] === 'sale') return (string) $x['HoraSalida'];
+    }
+    $dow = (int) date('N', strtotime($fecha));
+    return array_key_exists($dow, $diasPlan) ? (string) $diasPlan[$dow] : null;
+}
+
+/**
+ * Fecha prometida de un envío.
+ * $e = ['alta' => 'Y-m-d H:i:s', 'flex' => bool, 'localidad' => string, 'cp' => string (opcional)]
+ * Devuelve ['fecha' => 'Y-m-d', 'regla' => flex_mismo_dia|flex_dia_siguiente|capital|interior|tope, 'texto' => explicación,
+ *           'recorrido' => Numero|null, 'hora' => 'HH:MM'|null]
+ */
+function ps_fecha_prometida(mysqli $db, array $e): array
+{
+    $cfg = ps_config($db);
+    $ts = strtotime((string) ($e['alta'] ?? 'now')) ?: time();
+    $dia = date('Y-m-d', $ts);
+    $hora = date('H:i', $ts);
+    $exc = ps_excepciones($db, $dia, date('Y-m-d', strtotime("$dia +30 day")));
+    $r = fn($fecha, $regla, $texto, $rec = null, $h = null) => ['fecha' => $fecha, 'regla' => $regla, 'texto' => $texto, 'recorrido' => $rec, 'hora' => $h];
+
+    if (!empty($e['flex'])) {
+        $corte = substr($cfg['corte_flex'], 0, 5);
+        if ($hora < $corte && ps_es_habil($dia, $cfg, $exc)) return $r($dia, 'flex_mismo_dia', "Flex que entró a las $hora, antes del corte de las $corte: se entrega en el día.");
+        $f = ps_siguiente_habil($dia, $cfg, $exc);
+        return $r($f, 'flex_dia_siguiente', $hora >= $corte ? "Flex que entró a las $hora, después del corte de las $corte: día hábil siguiente." : 'Flex que entró en un día no hábil: día hábil siguiente.');
+    }
+
+    $loc = (string) ($e['localidad'] ?? '');
+    if (ps_es_capital($loc, (string) ($e['cp'] ?? ''))) {
+        return $r(ps_siguiente_habil($dia, $cfg, $exc), 'capital', 'Córdoba Capital: día hábil siguiente al alta.');
+    }
+
+    $tope = function (string $motivo) use ($ts, $cfg, $exc, $r) {
+        $h = max(1, (int) $cfg['tope_horas']);
+        $f = date('Y-m-d', $ts + $h * 3600);
+        if (!ps_es_habil($f, $cfg, $exc)) $f = ps_siguiente_habil($f, $cfg, $exc);
+        return $r($f, 'tope', "$motivo Se aplica el tope de $h h.");
+    };
+
+    if (trim($loc) === '') return $tope('El envío no tiene localidad de destino.');
+    $ids = ps_localidad_ids($db, $loc);
+    if (!$ids) return $tope("La localidad \"$loc\" no está en Logística → Localidades.");
+
+    // Recorridos que pisan la localidad y sus días planificados
+    $in = implode(',', array_map('intval', $ids));
+    $plan = [];
+    try {
+        $q = $db->query("SELECT p.Recorrido, p.DiaSemana, TIME_FORMAT(p.HoraSalida, '%H:%i') AS Hora
+                         FROM plan_salidas p JOIN plan_salidas_localidades pl ON pl.Recorrido = p.Recorrido AND pl.idLocalidad IN ($in)
+                         WHERE p.Activo = 1");
+        foreach ($q->fetch_all(MYSQLI_ASSOC) as $x) $plan[(int) $x['Recorrido']][(int) $x['DiaSemana']] = (string) $x['Hora'];
+        // recorridos con la localidad pero sin días: pueden tener salidas extra
+        $q = $db->query("SELECT DISTINCT Recorrido FROM plan_salidas_localidades WHERE idLocalidad IN ($in)");
+        foreach ($q->fetch_all(MYSQLI_ASSOC) as $x) $plan[(int) $x['Recorrido']] = $plan[(int) $x['Recorrido']] ?? [];
+    } catch (Throwable $ex) {
+        return $tope('El Plan de Salidas todavía no está cargado.');
+    }
+    if (!$plan) return $tope("Ningún recorrido del Plan de Salidas pisa \"$loc\".");
+
+    $desde = $cfg['interior_mismo_dia'] === '1' ? 0 : 1;
+    for ($i = $desde; $i <= 28; $i++) {
+        $f = date('Y-m-d', strtotime("$dia +$i day"));
+        if (ps_es_feriado($f, $exc)) continue;
+        $mejor = null;
+        foreach ($plan as $rec => $dias) {
+            $h = ps_sale($rec, $f, $dias, $exc);
+            if ($h === null) continue;
+            if ($i === 0 && $h !== '' && $h <= $hora) continue; // ya salió
+            if ($mejor === null || ($h !== '' && ($mejor[1] === '' || $h < $mejor[1]))) $mejor = [$rec, $h];
+        }
+        if ($mejor) {
+            $nom = PS_DIAS[(int) date('N', strtotime($f))];
+            return $r($f, 'interior', "Interior: próxima salida a \"$loc\" el $nom" . ($mejor[1] !== '' ? " a las {$mejor[1]}" : '') . " (recorrido {$mejor[0]}).", $mejor[0], $mejor[1] ?: null);
+        }
+    }
+    return $tope("Ningún recorrido que pisa \"$loc\" tiene salidas en las próximas 4 semanas.");
+}
+
+// Ventana de 8 semanas que termina en el último día con salidas cargadas (en sandbox la base es una copia).
+function ps_ventana(mysqli $db): array
+{
+    $max = (string) ($db->query("SELECT MAX(Fecha) AS f FROM Logistica WHERE Eliminado = 0 AND Fecha <= CURDATE() - INTERVAL 1 DAY")->fetch_assoc()['f'] ?? '');
+    $hasta = $max ?: date('Y-m-d', strtotime('-1 day'));
+    return [date('Y-m-d', strtotime("$hasta -55 day")), $hasta];
+}
+
+// Envíos entregados por recorrido real (el de la orden) y localidad, en la ventana.
+function ps_entregas_por_recorrido(mysqli $db, string $desde, string $hasta): array
+{
+    $st = $db->prepare("SELECT CAST(l.Recorrido AS SIGNED) AS Recorrido, t.LocalidadDestino AS Loc, COUNT(DISTINCT s.CodigoSeguimiento) AS n
+                        FROM Seguimiento s
+                        JOIN Logistica l ON l.NumerodeOrden = s.NumerodeOrden AND l.Eliminado = 0
+                        JOIN TransClientes t ON t.CodigoSeguimiento = s.CodigoSeguimiento AND t.Eliminado = 0
+                        WHERE s.Eliminado = 0 AND s.Estado = 'Entregado al Cliente' AND s.NumerodeOrden > 0 AND s.Fecha BETWEEN ? AND ?
+                        GROUP BY l.Recorrido, t.LocalidadDestino");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    return $st->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+// Precarga: arma el plan con las salidas y entregas reales de las 8 semanas. Reemplaza lo que vino de una
+// precarga anterior; lo cargado o cambiado a mano (Origen = 'manual') no se toca.
+function ps_precargar(mysqli $mysqli, string $usuario): array
+{
+    $ahora = date('Y-m-d H:i:s');
+    [$desde, $hasta] = ps_ventana($mysqli);
+
+    // 1) Días: un recorrido activo sale un día de la semana si salió ese día en al menos 3 de las 8 semanas.
+    //    Hora: la hora programada (Logistica.Hora) más repetida en esos días.
+    $st = $mysqli->prepare("SELECT CAST(l.Recorrido AS SIGNED) AS Recorrido, l.Fecha, TIME_FORMAT(l.Hora, '%H:%i') AS Hora
+                            FROM Logistica l JOIN Recorridos r ON r.Numero = l.Recorrido AND r.Activo = 1
+                            WHERE l.Eliminado = 0 AND l.Fecha BETWEEN ? AND ?");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    $acum = [];
+    foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $dow = (int) date('N', strtotime($r['Fecha']));
+        $acum[$r['Recorrido']][$dow]['fechas'][$r['Fecha']] = true;
+        if ($r['Hora'] && $r['Hora'] !== '00:00') $acum[$r['Recorrido']][$dow]['horas'][$r['Hora']] = ($acum[$r['Recorrido']][$dow]['horas'][$r['Hora']] ?? 0) + 1;
+    }
+    $mysqli->begin_transaction();
+    $mysqli->query("DELETE FROM plan_salidas WHERE Origen = 'precarga'");
+    $mysqli->query("DELETE FROM plan_salidas_localidades WHERE Origen = 'precarga'");
+    $ins = $mysqli->prepare("INSERT IGNORE INTO plan_salidas (Recorrido, DiaSemana, HoraSalida, Activo, Origen, Semanas, ActualizadoPor, Actualizado)
+                             VALUES (?, ?, ?, 1, 'precarga', ?, ?, ?)");
+    $enPlan = [];
+    $nDias = 0;
+    foreach ($acum as $rec => $dias) {
+        foreach ($dias as $dow => $x) {
+            $sem = count($x['fechas']);
+            if ($sem < 3) continue;
+            $h = null;
+            if (!empty($x['horas'])) { arsort($x['horas']); $h = (string) array_key_first($x['horas']); }
+            $rec = (int) $rec;
+            $ins->bind_param('iisiss', $rec, $dow, $h, $sem, $usuario, $ahora);
+            $ins->execute();
+            $nDias += $ins->affected_rows;
+            $enPlan[$rec] = true;
+        }
+    }
+    // los recorridos cargados a mano también reciben localidades
+    foreach ($mysqli->query("SELECT DISTINCT Recorrido FROM plan_salidas")->fetch_all(MYSQLI_ASSOC) as $r) $enPlan[(int) $r['Recorrido']] = true;
+
+    // 2) Localidades: las del interior donde el recorrido entregó al menos 3 envíos en la ventana.
+    $porRec = [];
+    $sinMatch = [];
+    foreach (ps_entregas_por_recorrido($mysqli, $desde, $hasta) as $r) {
+        $rec = (int) $r['Recorrido'];
+        if (!isset($enPlan[$rec]) || trim((string) $r['Loc']) === '' || ps_es_capital($r['Loc'])) continue;
+        $ids = ps_localidad_ids($mysqli, $r['Loc']);
+        if (!$ids) { $k = trim((string) $r['Loc']); $sinMatch[$k] = ($sinMatch[$k] ?? 0) + (int) $r['n']; continue; }
+        foreach ($ids as $id) $porRec[$rec][$id] = ($porRec[$rec][$id] ?? 0) + (int) $r['n'];
+    }
+    $ins = $mysqli->prepare("INSERT IGNORE INTO plan_salidas_localidades (Recorrido, idLocalidad, Origen, Envios, ActualizadoPor, Actualizado)
+                             VALUES (?, ?, 'precarga', ?, ?, ?)");
+    $nLoc = 0;
+    foreach ($porRec as $rec => $locs) {
+        foreach ($locs as $id => $n) {
+            if ($n < 3) continue;
+            $ins->bind_param('iiiss', $rec, $id, $n, $usuario, $ahora);
+            $ins->execute();
+            $nLoc += $ins->affected_rows;
+        }
+    }
+    $mysqli->commit();
+    arsort($sinMatch);
+    $sinMatch = array_filter($sinMatch, fn($n) => $n >= 3);
+    return ['desde' => $desde, 'hasta' => $hasta, 'dias' => $nDias, 'recorridos' => count($acum), 'localidades' => $nLoc,
+            'sinLocalidad' => array_slice($sinMatch, 0, 30, true)];
+}
+
+// Cobertura: localidades del interior que recibieron envíos en la ventana y si alguna salida del plan las pisa.
+function ps_cobertura(mysqli $mysqli): array
+{
+    [$desde, $hasta] = ps_ventana($mysqli);
+    $st = $mysqli->prepare("SELECT LocalidadDestino AS Loc, COUNT(*) AS n FROM TransClientes
+                            WHERE Eliminado = 0 AND TipoDeComprobante = 'Remito' AND Fecha BETWEEN ? AND ? GROUP BY LocalidadDestino");
+    $st->bind_param('ss', $desde, $hasta);
+    $st->execute();
+    $filas = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+    $cubiertas = [];
+    foreach ($mysqli->query("SELECT DISTINCT pl.idLocalidad FROM plan_salidas_localidades pl
+                             JOIN plan_salidas p ON p.Recorrido = pl.Recorrido AND p.Activo = 1")->fetch_all(MYSQLI_ASSOC) as $r) $cubiertas[(int) $r['idLocalidad']] = true;
+    $agg = [];
+    foreach ($filas as $r) {
+        $loc = trim((string) $r['Loc']);
+        if ($loc === '' || ps_es_capital($loc)) continue;
+        $ids = ps_localidad_ids($mysqli, $loc);
+        $k = $ids ? 'id' . $ids[0] : 'x' . ps_normalizar($loc);
+        $agg[$k]['nombre'] = $agg[$k]['nombre'] ?? $loc;
+        $agg[$k]['envios'] = ($agg[$k]['envios'] ?? 0) + (int) $r['n'];
+        $agg[$k]['enLocalidades'] = (bool) $ids;
+        $agg[$k]['cubierta'] = $ids && array_filter($ids, fn($i) => isset($cubiertas[$i]));
+    }
+    $agg = array_values(array_filter($agg, fn($x) => !$x['cubierta'] && $x['envios'] >= 3));
+    usort($agg, fn($a, $b) => $b['envios'] <=> $a['envios']);
+    return ['desde' => $desde, 'hasta' => $hasta, 'sinSalida' => array_slice($agg, 0, 40)];
+}
