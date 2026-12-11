@@ -32,14 +32,14 @@ function ps_config(mysqli $db): array
     return $c;
 }
 
-// Córdoba Capital: por nombre ("Córdoba", "Capital", "Cordoba Capital", "Cba") o por código postal 5000–5016,
+// Córdoba Capital: por nombre ("Córdoba", "Capital", "Cordoba Capital", "Cba") o por código postal 5000–5023,
 // que a veces viene escrito en la localidad ("X5000ATO").
 function ps_es_capital(?string $localidad, ?string $cp = ''): bool
 {
     $n = ps_normalizar($localidad);
     if (in_array($n, ['cordoba', 'cordoba capital', 'capital', 'cba', 'cba capital', 'cordoba cap', 'ciudad de cordoba'], true)) return true;
     foreach ([(string) $cp, (string) $localidad] as $t) {
-        if (preg_match('/(?:^|[^0-9])(50(?:0\d|1[0-6]))(?:[^0-9]|$)/', $t, $m)) return true;
+        if (preg_match('/(?:^|[^0-9])(50(?:[01]\d|2[0-3]))(?:[^0-9]|$)/', $t, $m)) return true;
     }
     return false;
 }
@@ -385,7 +385,8 @@ function ps_localidad_en_domicilio(mysqli $db, ?string $domicilio): ?array
 {
     // "Calle 123, Localidad, Provincia": la calle no cuenta (hay calles que se llaman como localidades: Sarmiento, Pilar)
     $partes = array_map('trim', explode(',', (string) $domicilio));
-    if (count($partes) > 1) array_shift($partes);
+    $sinComas = count($partes) === 1; // "Rivadavia y Azurduy cosquin": la localidad va al final, nunca al principio
+    if (!$sinComas) array_shift($partes);
     $d = ' ' . ps_normalizar(implode(' ', $partes)) . ' ';
     if (trim($d) === '') return null;
     static $nombres = null;
@@ -397,14 +398,16 @@ function ps_localidad_en_domicilio(mysqli $db, ?string $domicilio): ?array
         }
         uksort($nombres, fn($a, $b) => strlen($b) <=> strlen($a));
     }
-    // la localidad suele venir después de la calle ("Av. Pilar 123, Oncativo"): gana la que aparece más a la derecha
+    // Con comas el orden es calle, localidad, departamento, provincia: gana la PRIMERA que aparece después de la
+    // calle ("…, Villa Santa Rosa, Río Primero, …" no es Río Primero). Sin comas, la del final.
     $mejor = null;
-    $pos = -1;
+    $mejorPos = null;
     foreach ($nombres as $n => $l) {
-        $p = strrpos($d, " $n ");
-        if ($p === false) continue;
-        $fin = $p + strlen($n); // por dónde termina: "Villa María" y "María" terminan igual y gana la más larga (van ordenadas)
-        if ($fin > $pos) { $pos = $fin; $mejor = $l; }
+        $p = $sinComas ? strrpos($d, " $n ") : strpos($d, " $n ");
+        if ($p === false || ($sinComas && $p === 0)) continue;
+        // "Villa María" y "María": van ordenadas de la más larga a la más corta, así que en empate gana la más larga
+        $clave = $sinComas ? $p + strlen($n) : -$p;
+        if ($mejorPos === null || $clave > $mejorPos) { $mejorPos = $clave; $mejor = $l; }
     }
     if ($mejor) return $mejor;
     // Sin localidad del interior: ¿es Córdoba Capital? ("X5000 AGG", "Ciudad de Córdoba", "…, Córdoba, …")
@@ -413,6 +416,69 @@ function ps_localidad_en_domicilio(mysqli $db, ?string $domicilio): ?array
         foreach ($nombres as $n => $l) if (ps_es_capital($l['nombre'])) return $l;
     }
     return null;
+}
+
+// Localidad de destino de un envío, con el nombre de Logística → Localidades (o "Córdoba" para Capital).
+// La usa la aceptación de la preventa (Ventas/AgregarRepoVentaWeb.php) para que lo que se graba en TransClientes
+// sea siempre una localidad conocida y no lo que adivine Google (el departamento "Colón", un código "JAB").
+// Orden: la ciudad que mandaron (nombre o alias) → Capital por nombre o CP → la que figura en el domicilio →
+// la única localidad de ese CP → la de Google si es una localidad conocida. '' si no hay ninguna confiable.
+function ps_resolver_localidad(mysqli $db, ?string $ciudad, ?string $cp, ?string $domicilio, ?string $google = ''): string
+{
+    $ciudad = trim((string) $ciudad);
+    $cpN = preg_replace('/\D/', '', (string) $cp);
+    $capital = 'Córdoba';
+    $nombreDe = function (array $ids) use ($db): string {
+        static $nombres = null;
+        if ($nombres === null) $nombres = array_column($db->query("SELECT id, Localidad FROM Localidades")->fetch_all(MYSQLI_ASSOC), 'Localidad', 'id');
+        return (string) ($nombres[$ids[0]] ?? '');
+    };
+    $porCp = function (string $cp) use ($db): string {
+        if ($cp === '') return '';
+        $st = $db->prepare("SELECT Localidad FROM Localidades WHERE Cp = ?");
+        $st->bind_param('s', $cp);
+        $st->execute();
+        $f = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+        $st->close();
+        return count($f) === 1 ? (string) $f[0]['Localidad'] : '';
+    };
+    $cpCapital = $cpN !== '' && ps_es_capital('', $cpN);
+    $ciudadCapital = $ciudad !== '' && ps_es_capital($ciudad);
+
+    // 1) la ciudad que mandaron, si es una localidad del interior conocida (si es la misma escrita distinto,
+    //    se deja como vino: "Villa María" y "VILLA MARIA" son la misma para el plan)
+    if ($ciudad !== '' && !$ciudadCapital) {
+        $ids = ps_localidad_ids($db, $ciudad);
+        if ($ids) {
+            $n = $nombreDe($ids);
+            if (ps_es_capital($n)) return $capital;
+            return ps_normalizar($n) === ps_normalizar($ciudad) ? $ciudad : $n;
+        }
+        // tres letras sueltas ("JJO", "MXW", "IIA") = el final de un código postal argentino (X5000JJO), no una ciudad
+        if (preg_match('/^[A-Za-z]{3}$/', $ciudad)) $ciudad = '';
+    }
+    // 2) Capital: "Córdoba" con CP de Capital (o sin CP); "Córdoba" con CP del interior es la provincia
+    if ($ciudadCapital && ($cpN === '' || $cpCapital)) return $capital;
+    if ($cpCapital && $ciudad === '') return $capital;
+    // Una localidad que no tenemos cargada, confirmada por el domicilio ("…, Villa Santa Rosa, Río Primero, …"):
+    // no se adivina otra (Río Primero es el departamento). Queda como vino para que el operador la cree.
+    $partesDom = array_map('ps_normalizar', explode(',', (string) $domicilio));
+    if ($ciudad !== '' && !$ciudadCapital && count($partesDom) > 2 && $partesDom[1] === ps_normalizar($ciudad)) return '';
+    // 3) la localidad escrita en el domicilio ("Sarmiento 560, La Calera, Provincia de Córdoba")
+    $enDom = ps_localidad_en_domicilio($db, $domicilio);
+    if ($enDom) return ps_es_capital($enDom['nombre']) ? $capital : $enDom['nombre'];
+    // 4) el CP, si es de una sola localidad. Un CP de Capital solo cuenta si no mandaron otra ciudad:
+    //    "COLONIA TIROLESA" con CP 5000 no es Capital, es una localidad que falta cargar.
+    if ($cpCapital) return $ciudad === '' ? $capital : '';
+    $n = $porCp($cpN);
+    if ($n !== '') return ps_es_capital($n) ? $capital : $n;
+    // 5) lo que dijo Google, solo si es una localidad conocida
+    if (trim((string) $google) !== '') {
+        if (ps_es_capital($google)) return $capital;
+        $ids = ps_localidad_ids($db, $google);
+        if ($ids) return $nombreDe($ids);
+    }
+    return '';
 }
 
 // Envíos de la ventana que llegaron con alguno de estos nombres de localidad, con la localidad sugerida.
@@ -448,7 +514,7 @@ function ps_asignar_envios(mysqli $db, array $asignaciones): int
     foreach ($asignaciones as $idEnvio => $idLoc) {
         $idEnvio = (int) $idEnvio;
         if ($idEnvio <= 0 || !isset($nombres[(int) $idLoc])) continue;
-        $nom = $nombres[(int) $idLoc];
+        $nom = ps_es_capital($nombres[(int) $idLoc]) ? 'Córdoba' : $nombres[(int) $idLoc];
         $st->bind_param('si', $nom, $idEnvio);
         $st->execute();
         $n += $st->affected_rows;
