@@ -288,6 +288,9 @@ for ($i = 0; $i < count($idPreVenta); $i++) {
         $_SESSION['OrdenCliente_t'] = $row['Orden']; //Provincia Destino
 
 
+        $datosmapa = null; // no arrastrar el geocode del pedido anterior de la tanda
+        $locGeo = '';
+
         // //INGRESO LAT Y LONG EN CLIENTES
         if (isset($rowO['Latitud']) && isset($rowO['Longitud'])) {
 
@@ -345,6 +348,32 @@ for ($i = 0; $i < count($idPreVenta); $i++) {
                     if ($locGeo !== '' && $provinciaAceptable) $_SESSION['LocalidadDestino_t'] = $locGeo;
                 }
                 $mysqli->query("UPDATE Clientes SET $sets WHERE id='$idClienteDestinoPreVenta' LIMIT 1");
+            }
+        }
+
+        // Localidad de destino con el nombre de nuestra tabla Localidades (11/12/2026, Plan de Salidas): primero
+        // lo que dice el pedido (PreVenta), después la ficha del destinatario y Google. Antes quedaba lo que adivinaba
+        // Google (el departamento "Colón" o "Punilla", un código como "JAB") y se guardaba en la ficha: todos los
+        // envíos siguientes a ese destinatario heredaban el error y se prometían con el tope de 72 h.
+        require_once __DIR__ . '/../Logistica/Proceso/php/plan_salidas_lib.php';
+        $locResuelta = ps_resolver_localidad($mysqli, (string) ($DatosPreVenta['LocalidadDestino'] ?? ''), (string) ($DatosPreVenta['cpdestino'] ?? ''), (string) ($DatosPreVenta['DomicilioDestino'] ?? ''));
+        if ($locResuelta === '') {
+            $domGeo = is_array($datosmapa) && !empty($datosmapa[2]) ? (string) $datosmapa[2] : (string) ($row['Direccion'] ?? '');
+            $locResuelta = ps_resolver_localidad($mysqli, (string) ($row['Ciudad'] ?? ''), (string) ($row['CodigoPostal'] ?? ''), $domGeo, $locGeo);
+        }
+        if ($locResuelta === '') {
+            // Ninguna conocida: vale más lo que escribió el remitente ("COLONIA TIROLESA", que falta cargar en
+            // Localidades) que el departamento que devuelve Google. Aparece en Plan de Salidas para crearla.
+            $locPedido = trim((string) ($DatosPreVenta['LocalidadDestino'] ?? ''));
+            if ($locPedido !== '' && !preg_match('/^[A-Za-z]{3}$/', $locPedido)) $_SESSION['LocalidadDestino_t'] = $locPedido;
+        } else {
+            $_SESSION['LocalidadDestino_t'] = $locResuelta;
+            if (trim((string) ($row['Ciudad'] ?? '')) !== $locResuelta && !empty($row['id'])) {
+                $stLoc = $mysqli->prepare("UPDATE Clientes SET Ciudad = ? WHERE id = ? LIMIT 1");
+                $idDestLoc = (int) $row['id'];
+                $stLoc->bind_param('si', $locResuelta, $idDestLoc);
+                $stLoc->execute();
+                $stLoc->close();
             }
         }
 

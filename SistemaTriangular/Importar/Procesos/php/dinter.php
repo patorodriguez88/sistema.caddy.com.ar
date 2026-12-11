@@ -14,6 +14,7 @@
 //      elegidas que matchean con un único cliente, con el recorrido que confirmó el operador.
 include_once "../../../Conexion/Conexioni.php";
 require_once __DIR__ . '/dinter_lib.php';
+require_once __DIR__ . '/../../../Logistica/Proceso/php/plan_salidas_lib.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function dinter_out(array $a): void
@@ -188,6 +189,7 @@ try {
         }
 
         $ins = dinter_preventa_stmt($mysqli);
+        $upLoc = $mysqli->prepare("UPDATE Clientes SET Ciudad = ? WHERE id = ? LIMIT 1");
         $usuario = (string)($_SESSION['Usuario'] ?? '');
         $cargadas = 0;
         $salteadas = [];
@@ -203,6 +205,16 @@ try {
             if (!isset($recorridos[$rec])) {
                 $salteadas[] = 'Línea ' . $f['linea'] . ' (' . $f['nro_txt'] . '): falta elegir el recorrido de Caddy.';
                 continue;
+            }
+            // Localidad con el nombre de Logística → Localidades (11/12/2026): las fichas de Dinter traen
+            // "IIA", "JJA", "Punilla"… La real sale del domicilio ("Chacabuco 91, X5000 AGG, Córdoba" → Córdoba).
+            // Si se resuelve, se corrige también la ficha para que no vuelva a entrar mal.
+            $locOk = ps_resolver_localidad($mysqli, (string)$f['cliente']['ciudad'], '', (string)$f['cliente']['direccion']);
+            if ($locOk !== '' && $locOk !== trim((string)$f['cliente']['ciudad'])) {
+                $f['cliente']['ciudad'] = $locOk;
+                $idCliLoc = (int)$f['cliente']['id'];
+                $upLoc->bind_param('si', $locOk, $idCliLoc);
+                $upLoc->execute();
             }
             dinter_preventa_insertar($ins, $cliOrigen, $origen, $f['cantidad'], $f['cliente'], $usuario, $rec, (int)$f['nro'], $fechaEntrega, $f['importe']);
             $cargadas++;
