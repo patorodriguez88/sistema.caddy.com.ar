@@ -186,9 +186,15 @@
                                 <div class="cf-sub" id="gs_sub">Buscá un envío por código de Caddy, código del proveedor o nombre del cliente.</div>
                             </div>
                             <div class="cf-actions" id="gs_acciones" hidden>
-                                <button type="button" class="btn btn-light" onclick="verguia()" title="Remito / guía de carga en PDF">
-                                    <i class="mdi mdi-file-document-outline"></i><span class="ms-1">Remito</span>
-                                </button>
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-light" onclick="verguia()" title="Remito / guía de carga en PDF (sin el precio del servicio, salvo que el chofer tenga que cobrar el flete)">
+                                        <i class="mdi mdi-file-document-outline"></i><span class="ms-1">Remito</span>
+                                    </button>
+                                    <button type="button" class="btn btn-light dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones"><span class="visually-hidden">Más</span></button>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" href="#" onclick="verguia(true); return false;"><i class="mdi mdi-currency-usd"></i> Remito con precios (copia administrativa)</a></li>
+                                    </ul>
+                                </div>
                                 <button type="button" class="btn btn-light" id="gs_btn_fotos" onclick="verFotosYSubir(window.seguimientoCS)" title="Fotos que subió el chofer">
                                     <i class="mdi mdi-camera-outline"></i><span class="ms-1">Fotos</span><span class="gs-count" id="gs_fotos_count">–</span>
                                 </button>
