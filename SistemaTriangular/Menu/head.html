@@ -9,6 +9,12 @@ require_once __DIR__ . '/../Conexion/sesion.php';
 iniciarSesionSistema();
 $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
 ?>
+<!-- Íconos que usan la barra y el menú (Remix "ri-", Unicons "uil-", Material "mdi-"). Se cargan acá para que se
+     vean en TODAS las pantallas: 19 no los incluían y el menú (Cotizador, Asignaciones, Presentismo, etc.) quedaba
+     sin íconos. Si la pantalla ya los carga, el navegador usa la misma copia. -->
+<link href="/SistemaTriangular/hyper/dist/assets/css/remixicon/remixicon.css" rel="stylesheet" type="text/css" />
+<link href="/SistemaTriangular/hyper/dist/assets/css/unicons/css/unicons.css" rel="stylesheet" type="text/css" />
+<link href="/SistemaTriangular/hyper/dist/assets/css/mdi/css/materialdesignicons.min.css" rel="stylesheet" type="text/css" />
 <!-- Tarjeta de usuario del topbar (a pedido, 2026-09-22: "mas
      copado/profesional, mas balanceado") - el badge de entorno antes era
      un .badge.rounded-pill de Bootstrap: al vivir en una columna flex sin
@@ -20,6 +26,22 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
      en este include porque Menu/head.html no tiene un CSS propio - se
      comparte con las 59 pantallas que lo incluyen. -->
 <style>
+  /* Menú horizontal compacto (7/12/2026): con 9 secciones y el relleno de la plantilla (~30 px por lado) el menú
+     no entraba en pantallas de ~1400-1500 px (Mac) y "Datos" quedaba fuera del ancho del contenido. Se achica el
+     relleno, el ícono y la flechita quedan más pegados, y las secciones se reparten en todo el ancho, alineadas
+     con el contenido (Home al borde izquierdo, Datos al derecho). En celular sigue el menú desplegable. */
+  @media (min-width: 992px) {
+    .topnav .navbar-nav { width: 100%; justify-content: space-between; }
+    .topnav .navbar-nav > .nav-item > .nav-link { padding-left: .5rem; padding-right: .5rem; }
+    .topnav .navbar-nav > .nav-item:first-of-type > .nav-link { padding-left: 0; }
+    .topnav .navbar-nav > .nav-item:last-of-type > .nav-link { padding-right: 0; }
+    .topnav .navbar-nav .nav-link i { margin-right: .4rem; }
+    .topnav .navbar-nav > .nav-item > .nav-link .arrow-down { margin-left: .3rem; }
+  }
+  @media (min-width: 992px) and (max-width: 1399.98px) {
+    .topnav .navbar-nav .nav-link { font-size: .9rem; }
+    .topnav .navbar-nav .nav-link i { font-size: 1.1rem; margin-right: .3rem; }
+  }
   .user-topbar-avatar {
     box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(30, 32, 62, .08);
   }
@@ -79,54 +101,21 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
 <div class="navbar-custom">
   <div class="topbar container-fluid">
     <div class="d-flex align-items-center gap-lg-2 gap-1">
-      <!-- Topbar Brand Logo -->
-      <div class="logo-topbar" style="position: relative;">
-        <!-- Logo light -->
-        <a href="/SistemaTriangular/Inicio/Cpanel.php" class="logo-light">
-          <span class="logo-lg">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="Logo Caddy"
-              style="width: 145px; height: 55px"
-            />
-          </span>
-          <span class="logo-sm">
-            <img
-              src="/SistemaTriangular/images/favicon/apple-icon.png"
-              alt="small logo"
-              style="width: 100px; height: 40px"
-            />
-          </span>
-        </a>
-
-        <!-- Logo Dark -->
-        <a href="/SistemaTriangular/Inicio/Cpanel.php" class="logo-dark">
-          <span class="logo-lg">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="dark logo"
-              style="width: 145px; height: 55px"
-            />
-          </span>
-          <span class="logo-sm">
-            <img
-              src="/SistemaTriangular/images/LogoCaddy.png"
-              alt="small logo"
-              style="width: 105px; height: 40px"
-            />
-          </span>
-        </a>
-      </div>
-
-      <!-- Version del sistema: mismo numero que inicio.php, subir los dos en cada push a develop/main.
-           Formato AAMM.NN: año y mes de 2 digitos + numero de actualizacion, que vuelve a 0
-           al empezar un mes nuevo. En el flujo normal del flex (no position:absolute) para
-           que no quede mal posicionada al cambiar entre logo grande/chico o claro/oscuro. -->
-      <span
-        class="text-muted d-none d-sm-inline-block"
-        style="font-size: 10px; white-space: nowrap; align-self: flex-end; margin-bottom: 8px;"
-        >v.26.12.20</span
-      >
+      <!-- Marca (4/12/2026): ícono + "Caddy TMS", igual que "Caddy CRM" en el CRM. El texto toma el color del
+           tema (claro/oscuro); la versión queda chiquita al lado. -->
+      <a href="/SistemaTriangular/Inicio/Cpanel.php" class="caddy-marca" title="Caddy TMS · v.26.12.21">
+        <img src="/SistemaTriangular/images/favicon/android-icon-96x96.png" alt="">
+        <span class="caddy-marca-txt"><b>Caddy</b> TMS</span>
+        <span class="caddy-marca-ver d-none d-md-inline">v.26.12.21</span>
+      </a>
+      <style>
+        .caddy-marca { display: flex; align-items: center; gap: 9px; text-decoration: none; padding-right: 8px; }
+        .caddy-marca img { width: 30px; height: 30px; } /* sin fondo ni recuadro, igual que en el CRM */
+        .caddy-marca-txt { font-size: 1.15rem; font-weight: 600; color: var(--ct-body-color, #2b2f3a); white-space: nowrap; letter-spacing: .01em; }
+        .caddy-marca-txt b { color: #e24f30; font-weight: 800; }
+        .caddy-marca-ver { font-size: 10px; color: var(--ct-secondary-color, #98a6ad); align-self: flex-end; margin-bottom: 6px; white-space: nowrap; }
+        @media (max-width: 575px) { .caddy-marca-txt { display: none; } }
+      </style>
 
       <!-- Sidebar Menu Toggle Button -->
       <button class="button-toggle-menu">
@@ -311,6 +300,57 @@ $esSuperAdministrador = intval($_SESSION['Nivel'] ?? 0) === 1;
           </a>
         </div>
       </li>
+
+      <!-- Puente al Caddy CRM (app aparte, su propio dominio): a la derecha del usuario, igual que en el CRM el
+           puente al TMS. Entra sin contraseña con un pase de un solo uso (crm_pase.php) y con el mismo modo
+           claro/oscuro (Menu/js/funciones.js). Quién tiene acceso lo decide el CRM (CRM → Equipo). -->
+      <li class="d-flex align-items-center">
+        <a class="caddy-puente" href="/SistemaTriangular/crm_pase.php" title="Ir al Caddy CRM">
+          <i class="ri-door-open-line"></i><span>CRM</span>
+        </a>
+      </li>
+      <style>
+        .caddy-puente { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-weight: 700; font-size: .78rem;
+                        color: #727cf5; background: rgba(114, 124, 245, .12); border: 1px solid rgba(114, 124, 245, .25); text-decoration: none; letter-spacing: .03em; }
+        .caddy-puente i { font-size: 1.05rem; }
+        .caddy-puente:hover { background: #727cf5; color: #fff; }
+      </style>
+      <script>
+        // Puente TMS ↔ CRM: una sola pestaña de cada uno. Esta se llama "caddy_tms" y la del CRM "caddy_crm".
+        //  - Puerta "CRM": si la pestaña del CRM ya está abierta, va a esa SIN recargarla; si no, la abre.
+        //  - "Abrir en CRM" de la ficha (lleva volver=…): lleva la pestaña del CRM a ese cliente.
+        // Se le pasa el modo claro/oscuro que se está viendo (el CRM está en otro dominio y no lo puede leer).
+        window.name = "caddy_tms";
+        window.caddyIrA = function (nombre, url, navegar) {
+          // Ir a un lugar puntual (ej. un cliente): window.open(url, nombre) lleva la pestaña con ese nombre a la URL
+          // (o la abre). Asignar w.location desde acá a una pestaña de otro dominio algunos navegadores lo ignoran
+          // sin avisar, y quedaba en el tablero del CRM.
+          if (navegar) {
+            var wn = window.open(url, nombre);
+            if (wn) wn.focus(); else location.href = url;
+            return;
+          }
+          var w = window.open("", nombre);
+          if (!w) { window.open(url, "_blank"); return; } // bloqueador de ventanas: abre normal
+          var nueva = false;
+          try { nueva = w.location.href === "about:blank"; } catch (err) { nueva = false; } // otro dominio = ya abierta
+          if (nueva || navegar) w.location.href = url;
+          w.focus();
+        };
+        document.addEventListener("click", function (e) {
+          var a = e.target.closest && e.target.closest('a[href*="crm_pase.php"]');
+          if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; // Cmd/Ctrl+clic: como siempre
+          e.preventDefault();
+          var u = new URL(a.getAttribute("href"), location.href);
+          u.searchParams.set("tema", document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light");
+          // Puerta "CRM" desde una pantalla con un cliente abierto (ej. su ficha): ir a ese cliente en el CRM.
+          if (!u.searchParams.has("volver") && typeof window.caddyCrmDestino === "function") {
+            var destino = window.caddyCrmDestino();
+            if (destino) u.searchParams.set("volver", destino);
+          }
+          window.caddyIrA("caddy_crm", u.toString(), u.searchParams.has("volver"));
+        }, true);
+      </script>
     </ul>
   </div>
 </div>
