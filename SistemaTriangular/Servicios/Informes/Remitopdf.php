@@ -353,6 +353,11 @@ class RemitoPDF extends HdrPdfBase
 // Panel de Control, que antes apuntaba a autoimpresion.php, roto desde PHP 7).
 $CodigoSeguimiento = trim((string)($_GET['CS'] ?? ''));
 $RecorridoLote = trim((string)($_GET['Recorrido'] ?? ''));
+// Precio del servicio en la guía (12/12/2026): la guía viaja con el chofer y no tiene por qué mostrar lo que
+// Caddy le cobra al cliente (la RG 1415 no pide precios en remitos ni guías; el seguro va por el valor
+// declarado, que sigue saliendo). Sale solo si el chofer tiene que cobrar el flete ("COBRAR EL IMPORTE
+// TOTAL") o si se pide la copia administrativa con ?precios=1 (ficha de seguimiento → Remito con precios).
+$ConPrecios = !empty($_GET['precios']);
 if ($CodigoSeguimiento === '' && $RecorridoLote === '') {
     http_response_code(400);
     header('Content-Type: text/plain; charset=utf-8');
@@ -483,7 +488,9 @@ function renderPagina(
     $pdf->SetFont('Arial', 'B', 7.5);
     $pdf->SetFillColor(...$p['primaryC']);
     $pdf->SetTextColor(...$p['whiteC']);
-    $pdf->Row(['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', 'PRECIO', 'I.V.A.', 'TOTAL'], $p['primaryC']);
+    $pdf->Row($mostrarPrecio
+        ? ['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', 'PRECIO', 'I.V.A.', 'TOTAL']
+        : ['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', '', '', ''], $p['primaryC']); // sin precio: columnas vacías y sin título
     $pdf->SetTextColor(...$p['darkText']);
 
     // TOTAL de cada linea = Ventas.Total (lo que se factura, IVA incluido) y
@@ -533,7 +540,7 @@ function renderPagina(
 }
 
 // Agrega al PDF las páginas del remito de un servicio. Devuelve false si no existe.
-function agregarRemito(RemitoPDF $pdf, mysqli $mysqli, string $CodigoSeguimiento): bool
+function agregarRemito(RemitoPDF $pdf, mysqli $mysqli, string $CodigoSeguimiento, bool $conPrecios = false): bool
 {
     $fila = mysqli_fetch_one(
         $mysqli,
@@ -632,14 +639,17 @@ function agregarRemito(RemitoPDF $pdf, mysqli $mysqli, string $CodigoSeguimiento
         ['Tel.:', (string)($fila['TelefonoDestino'] ?? '')],
     ];
 
+    // Precio del servicio: solo cuando el chofer cobra el flete o en la copia administrativa (ver $ConPrecios).
+    $cobraFlete = strpos(mensajeFormaDePago((string)($fila['FormaDePago'] ?? ''), $Retirado), 'COBRAR EL IMPORTE TOTAL') !== false;
+    $mostrarPrecio = $conPrecios || $cobraFlete;
+
     if ($Retirado === 0) {
-        // Todavia no se retiro: la guia lleva las dos etapas, Retiro (con precio,
-        // se cobra en origen o queda pendiente segun forma de pago) y Entrega.
-        renderPagina($pdf, 'RETIRO', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, true, false);
-        renderPagina($pdf, 'ENTREGA', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, true, true);
+        // Todavia no se retiro: la guia lleva las dos etapas, Retiro y Entrega.
+        renderPagina($pdf, 'RETIRO', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, $mostrarPrecio, false);
+        renderPagina($pdf, 'ENTREGA', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, $mostrarPrecio, true);
     } else {
         // Ya se retiro: solo hace falta la etapa de Entrega.
-        renderPagina($pdf, 'ENTREGA', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, true, false);
+        renderPagina($pdf, 'ENTREGA', $fila, $nombreOrigen, $filasOrigen, $obsOrigen, $nombreDestino, $filasDestino, $obsDestino, $items, $ValorDeclarado, $TotalCant, $Cobranza, $mostrarPrecio, false);
     }
     return true;
 }
@@ -664,7 +674,7 @@ if ($RecorridoLote !== '') {
     ), 'CodigoSeguimiento');
     $impresos = 0;
     foreach ($codigos as $cs) {
-        if (agregarRemito($pdf, $mysqli, (string)$cs)) {
+        if (agregarRemito($pdf, $mysqli, (string)$cs, $ConPrecios)) {
             $impresos++;
         }
     }
@@ -674,7 +684,7 @@ if ($RecorridoLote !== '') {
         echo 'El recorrido ' . $RecorridoLote . ' no tiene envíos pendientes para imprimir.';
         exit;
     }
-} elseif (!agregarRemito($pdf, $mysqli, $CodigoSeguimiento)) {
+} elseif (!agregarRemito($pdf, $mysqli, $CodigoSeguimiento, $ConPrecios)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'No se encontró el servicio ' . $CodigoSeguimiento;

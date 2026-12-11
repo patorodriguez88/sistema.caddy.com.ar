@@ -390,11 +390,13 @@ $("#button_date_blocked").click(function () {
   }
 });
 
-function verguia() {
+// conPrecios: copia administrativa con el precio del servicio. La guía común (la que viaja con el chofer)
+// sale sin precio, salvo que el chofer tenga que cobrar el flete (Servicios/Informes/Remitopdf.php).
+function verguia(conPrecios) {
   let id = $("#inputcodigo").val();
   window.open(
     "/SistemaTriangular/Servicios/Informes/Remitopdf.php?CS=" +
-      id,
+      encodeURIComponent(id) + (conPrecios ? "&precios=1" : ""),
     "_blank",
   );
 }
