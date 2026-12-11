@@ -18,6 +18,16 @@ $crm = match (true) {
     default => 'https://crm.caddy.com.ar',
 };
 
+// Si el dominio del CRM todavía no existe (producción, hasta que se cree crm.caddy.com.ar en el hosting),
+// se avisa en vez de mandar al navegador a una página que no carga.
+$hostCrm = (string) parse_url($crm, PHP_URL_HOST);
+if ($hostCrm !== 'localhost' && gethostbyname($hostCrm) === $hostCrm) {
+    header('Content-Type: text/html; charset=utf-8');
+    exit('<!doctype html><meta charset="utf-8"><title>Caddy CRM</title><div style="font-family:system-ui,sans-serif;max-width:520px;margin:80px auto;padding:24px;border:1px solid #e3e6ef;border-radius:12px">'
+        . '<h3 style="margin-top:0">Caddy CRM todavía no está publicado</h3><p>El CRM de este entorno (' . htmlspecialchars($hostCrm) . ') todavía no está disponible. Avisale a sistemas.</p>'
+        . '<p><a href="/SistemaTriangular/Inicio/Cpanel.php">Volver al Panel de Control</a></p></div>');
+}
+
 $pase = bin2hex(random_bytes(32));
 $hash = hash('sha256', $pase);
 try {
