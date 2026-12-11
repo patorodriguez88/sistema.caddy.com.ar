@@ -429,7 +429,7 @@ $("#confirmarfacturaxrecorrido_AFIP_boton").click(function() {
     //CUADRO FACTURACION
     var fecha = document.getElementById('fecha_up_r').value;
     var condiva_f=document.getElementById('comprobante_up_r').value;    
-    // var observaciones=document.getElementById('observaciones_up_r').value;
+    var observaciones_ctasctes = document.getElementById('observaciones_ctasctes_r').value; // sale en la factura y en la cta. cte.
 
     var tipodocumento_f = document.getElementById('tipodocumento_facturacion').value;
     var comprobante = document.getElementById('select_up_r').value;
@@ -535,8 +535,8 @@ $("#confirmarfacturaxrecorrido_AFIP_boton").click(function() {
             'Comprobante':comprobante,
             'CAE':jsonData.CAE,
             'FechaVencimientoCAE':jsonData.VencimientoCAE,
-            'PtoVta':jsonData.PtoVta
-            // 'Observaciones_ctasctes':observaciones_ctasctes
+            'PtoVta':jsonData.PtoVta,
+            'Observaciones_ctasctes':observaciones_ctasctes
 
           };
           

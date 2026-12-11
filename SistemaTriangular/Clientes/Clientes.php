@@ -1243,6 +1243,15 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <!-- OBSERVACIONES (11/12/2026): igual que en la facturación por servicio; salen en la factura (PDF) y en la cta. cte. -->
+                                    <div class="row">
+                                        <div class="col-lg-12 mt-2">
+                                            <div class="form-group">
+                                                <label for="observaciones_ctasctes_r">Observaciones</label>
+                                                <input type="text" id="observaciones_ctasctes_r" class="form-control" maxlength="250">
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div class="row">
                                         <div class="col-lg-4 mt-2">
                                             <div class="form-group">

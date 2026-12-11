@@ -156,7 +156,7 @@ if ($_POST['Facturar'] == 1) {
     $Sucursal = $_SESSION['Sucursal'];
     $Terminado = '1';
     $Observaciones = $_POST['observaciones_t'];
-    $Observaciones_ctasctes = $_POST['Observaciones_ctasctes'];
+    $Observaciones_ctasctes = $mysqli->real_escape_string((string) ($_POST['Observaciones_ctasctes'] ?? '')); // un apóstrofo rompía el INSERT con el CAE ya emitido
     // OJO: este flujo (facturar por Remito) no manda cantidad_t desde el
     // frontend. Antes acá se calculaba un $Precio = $ImporteNeto/$Cantidad
     // que nunca se usaba en ningún lado - con $Cantidad en NULL, eso tiraba
@@ -330,7 +330,7 @@ if ($_POST['Facturar'] == 2) {
   $RazonSocial = $datoCliente['nombrecliente'];
   $Cuit = $datoCliente['Cuit'];
   $Observaciones_f = $datoCliente['Observaciones_f'];
-  $Observaciones_ctasctes = $_POST['Observaciones_ctasctes'];
+  $Observaciones_ctasctes = $mysqli->real_escape_string((string) ($_POST['Observaciones_ctasctes'] ?? '')); // un apóstrofo rompía el INSERT con el CAE ya emitido
 
   $sqlTipo = $mysqli->query("SELECT Codigo,Descripcion FROM AfipTipoDeComprobante WHERE Codigo='$datoCliente[CondicionAnteIva_f]'");
   $datosqlTipo = $sqlTipo->fetch_array(MYSQLI_ASSOC);
@@ -655,7 +655,7 @@ if ($_POST['Facturar'] == 3) {
     $Total = $_POST['ImpTotal'] * $Valor;
     $Cantidad = !empty($_POST['cantidad_t']) ? $_POST['cantidad_t'] : 1;
     $Compra = 0;
-    $Observaciones_ctasctes = isset($_POST['Observaciones_ctasctes']) ? $_POST['Observaciones_ctasctes'] : '';
+    $Observaciones_ctasctes = $mysqli->real_escape_string((string) ($_POST['Observaciones_ctasctes'] ?? '')); // un apóstrofo rompía el INSERT con el CAE ya emitido
     $Usuario = $_SESSION['NombreUsuario'];
     $Sucursal = $_SESSION['Sucursal'];
     $Terminado = '1';

@@ -5602,7 +5602,7 @@ $("#confirmarfacturaxrecorrido_boton").click(function () {
   var documento_f = document.getElementById("cuit_facturacion").value;
   var cai_f = document.getElementById("cai_facturacion").value;
   var observaciones_ctasctes = document.getElementById(
-    "observaciones_ctasctes",
+    "observaciones_ctasctes_r", // el campo del modal de recorridos, no el de servicios
   ).value;
 
   if (document.getElementById("nueva_condicion_facturacion").value != "") {
