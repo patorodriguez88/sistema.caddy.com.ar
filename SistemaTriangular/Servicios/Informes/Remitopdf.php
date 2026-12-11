@@ -483,14 +483,19 @@ function renderPagina(
     $pdf->Ln(3);
     // CANT. paso de mostrar solo el numero a "N BULTO(S)" - necesita mas
     // ancho, se lo saco a SERVICIO/OBSERV. que sobraban.
-    $pdf->SetWidths($pdf->anchosEscalados([18, 40, 39, 20, 15, 15, 15]));
-    $pdf->SetAligns(['C', 'L', 'L', 'C', 'R', 'R', 'R']);
+    // Sin precio (la guía que lleva el chofer) no van las columnas de importes: ese ancho pasa a OBSERV.
+    if ($mostrarPrecio) {
+        $pdf->SetWidths($pdf->anchosEscalados([18, 40, 39, 20, 15, 15, 15]));
+        $pdf->SetAligns(['C', 'L', 'L', 'C', 'R', 'R', 'R']);
+    } else {
+        $pdf->SetWidths($pdf->anchosEscalados([18, 40, 84, 20]));
+        $pdf->SetAligns(['C', 'L', 'L', 'C']);
+    }
+    $cols = fn(array $celdas) => $mostrarPrecio ? $celdas : array_slice($celdas, 0, 4);
     $pdf->SetFont('Arial', 'B', 7.5);
     $pdf->SetFillColor(...$p['primaryC']);
     $pdf->SetTextColor(...$p['whiteC']);
-    $pdf->Row($mostrarPrecio
-        ? ['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', 'PRECIO', 'I.V.A.', 'TOTAL']
-        : ['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', '', '', ''], $p['primaryC']); // sin precio: columnas vacías y sin título
+    $pdf->Row($cols(['CODIGO', 'SERVICIO', 'OBSERV.', 'CANT.', 'PRECIO', 'I.V.A.', 'TOTAL']), $p['primaryC']);
     $pdf->SetTextColor(...$p['darkText']);
 
     // TOTAL de cada linea = Ventas.Total (lo que se factura, IVA incluido) y
@@ -514,7 +519,7 @@ function renderPagina(
         $sumaTotal += $totalLinea;
 
         $pdf->SetFont('Arial', '', 6.5);
-        $pdf->Row([
+        $pdf->Row($cols([
             (string)$item['Codigo'],
             (string)$item['Titulo'],
             (string)$item['Comentario'],
@@ -522,11 +527,11 @@ function renderPagina(
             $mostrarPrecio ? '$ ' . number_format($importeNeto, 2, ',', '.') : '',
             $mostrarPrecio ? '$ ' . number_format($ivaLinea, 2, ',', '.') : '',
             $mostrarPrecio ? '$ ' . number_format($totalLinea, 2, ',', '.') : '',
-        ]);
+        ]));
     }
 
     $pdf->SetFont('Arial', 'B', 7);
-    $pdf->Row([
+    $pdf->Row($cols([
         '',
         '',
         'TOTAL:',
@@ -534,7 +539,7 @@ function renderPagina(
         $mostrarPrecio ? '$ ' . number_format($sumaNeto, 2, ',', '.') : '',
         $mostrarPrecio ? '$ ' . number_format($sumaIva, 2, ',', '.') : '',
         $mostrarPrecio ? '$ ' . number_format($sumaTotal, 2, ',', '.') : '',
-    ], $p['grayBg']);
+    ]), $p['grayBg']);
 
     bloqueFirmas($pdf, $tipo === 'RETIRO' ? 'Firma de Caddy' : 'Firma del Cliente', $dobleFirma);
 }
