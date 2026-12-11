@@ -691,4 +691,7 @@ if ($RecorridoLote !== '') {
     exit;
 }
 
-$pdf->Output();
+// Nombre del archivo (pestaña del navegador y descarga): el código de seguimiento, no "doc.pdf".
+$nombreArchivo = preg_replace('/[^A-Za-z0-9_-]+/', '_', $RecorridoLote !== '' ? 'Remitos_Recorrido_' . $RecorridoLote : $CodigoSeguimiento) . '.pdf';
+$pdf->SetTitle($RecorridoLote !== '' ? 'Remitos Recorrido ' . $RecorridoLote : $CodigoSeguimiento);
+$pdf->Output('I', $nombreArchivo);
